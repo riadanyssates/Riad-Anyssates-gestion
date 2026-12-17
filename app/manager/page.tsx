@@ -971,7 +971,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>
                 N° de facture/chèque
               </label>
-              <input className="form-input" value={fReference} onChange={e => setFReference(e.target.value)} placeholder="Ex : FA-2026-045 ou 1234567" />
+              <input className="form-input" value={fReference} onChange={e => setFReference(e.target.value)} placeholder="Ex : F2026247 ou 1234567" />
             </div>
  
             {/* Facture à envoyer au comptable */}

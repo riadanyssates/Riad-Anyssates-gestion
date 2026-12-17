@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import sql, { ensureDb } from '@/lib/db'
 import { getManagerSession } from '@/lib/auth'
-import { computeInvoice, entryGross, parseExtras } from '@/lib/invoice'
+import { computeInvoice, entryGross, parseExtras, INVOICE_FIRST_SEQ } from '@/lib/invoice'
 import { getTaxeSejourRate, getTaxeSejourChildRate, getTvaRates, cleanupOrphanInvoices } from '@/lib/invoice-db'
 
 export const dynamic = 'force-dynamic'
@@ -50,10 +50,12 @@ export async function POST(req: NextRequest) {
 
     const clientName = String(body.client_name ?? entry.supplier ?? '').trim().slice(0, 200) || null
 
-    // Numéro attribué dans la même requête que l'insertion : pas de doublon possible
+    // Numéro attribué dans la même requête que l'insertion : pas de doublon possible.
+    // Format F + année + numéro sur 3 chiffres (F2026247), à la suite des factures faites avant l'app.
+    const firstSeq = INVOICE_FIRST_SEQ[year] ?? 1
     const result = await sql`
       INSERT INTO invoices (number, year, seq, entry_id, date, client_name, lines, nights, persons, children, tax_rate, child_rate, tax_amount, tax_currency, tax_included, tva_rate, amount_lodging, amount_total, currency, payment)
-      SELECT printf('FA-%d-%04d', ${year}, COALESCE(MAX(seq), 0) + 1), ${year}, COALESCE(MAX(seq), 0) + 1,
+      SELECT printf('F%d%03d', ${year}, MAX(COALESCE(MAX(seq), 0) + 1, ${firstSeq})), ${year}, MAX(COALESCE(MAX(seq), 0) + 1, ${firstSeq}),
         ${entryId}, ${date}, ${clientName}, ${JSON.stringify(c.lines)}, ${c.nights}, ${c.persons}, ${c.children}, ${taxRate}, ${childRate}, ${c.taxAmount}, 'MAD', 1, 0, ${c.prestations}, ${c.total}, 'MAD', ${(entry.payment as string) || null}
       FROM invoices WHERE year = ${year}
       RETURNING *

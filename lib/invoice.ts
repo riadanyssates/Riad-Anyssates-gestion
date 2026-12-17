@@ -8,7 +8,7 @@
 
 export interface Invoice {
   id: number
-  number: string          // ex : FA-2026-0001
+  number: string          // ex : F2026247
   year: number
   seq: number
   entry_id: number | null
@@ -136,3 +136,7 @@ export function quarterOf(date: string): number {
 }
 
 export const QUARTER_LABELS = ['', '1er trimestre (janv. – mars)', '2e trimestre (avr. – juin)', '3e trimestre (juil. – sept.)', '4e trimestre (oct. – déc.)']
+
+// Premier numéro de facture de l'app pour une année : la numérotation continue celle d'avant l'app
+// (dernière facture hors app : F2026246). Les années suivantes repartent à 1 (F2027001).
+export const INVOICE_FIRST_SEQ: Record<number, number> = { 2026: 247 }

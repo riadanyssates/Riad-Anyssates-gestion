@@ -392,6 +392,10 @@ export async function initDb() {
     SELECT id, COALESCE(paid_date, date), amount, payment, entry_id FROM payables
     WHERE entry_id IS NOT NULL AND id NOT IN (SELECT payable_id FROM payable_payments)` }])
 
+  // Numérotation des factures alignée sur celle d'avant l'app : FA-2026-0004 devient F2026247
+  await tursoRequest([{ sql: `UPDATE invoices SET number = 'F2026247', seq = 247
+    WHERE number = 'FA-2026-0004' AND NOT EXISTS (SELECT 1 FROM invoices WHERE year = 2026 AND seq = 247)` }])
+
   // L'ancien libellé « Administrateur » (connexion par code PIN) devient Valérie
   await tursoRequest([
     { sql: `UPDATE entries SET employee_name = 'Valérie' WHERE employee_name = 'Administrateur'` },
