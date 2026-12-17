@@ -399,6 +399,8 @@ export async function initDb() {
       WHERE number = 'FA-2026-0004' AND NOT EXISTS (SELECT 1 FROM invoices WHERE year = 2026 AND seq = 264)` },
     { sql: `UPDATE invoices SET seq = seq + 17, number = printf('F%d%03d', year, seq + 17)
       WHERE year = 2026 AND seq BETWEEN 247 AND 263 AND number LIKE 'F2026%'` },
+    // Factures d'essai annulées, hors de la numérotation officielle (supprimées à la demande de Valérie)
+    { sql: `DELETE FROM invoices WHERE number IN ('FA-2026-0001', 'FA-2026-0002', 'FA-2026-0003') AND COALESCE(cancelled, 0) = 1` },
   ])
 
   // L'ancien libellé « Administrateur » (connexion par code PIN) devient Valérie
