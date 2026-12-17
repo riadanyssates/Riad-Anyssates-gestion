@@ -392,9 +392,14 @@ export async function initDb() {
     SELECT id, COALESCE(paid_date, date), amount, payment, entry_id FROM payables
     WHERE entry_id IS NOT NULL AND id NOT IN (SELECT payable_id FROM payable_payments)` }])
 
-  // Numérotation des factures alignée sur celle d'avant l'app : FA-2026-0004 devient F2026247
-  await tursoRequest([{ sql: `UPDATE invoices SET number = 'F2026247', seq = 247
-    WHERE number = 'FA-2026-0004' AND NOT EXISTS (SELECT 1 FROM invoices WHERE year = 2026 AND seq = 247)` }])
+  // Numérotation des factures à la suite de celle d'avant l'app (dernière facture hors app : F2026263).
+  // FA-2026-0004 devient F2026264 ; F2026247… (premier essai de numérotation) passent à F2026264…
+  await tursoRequest([
+    { sql: `UPDATE invoices SET number = 'F2026264', seq = 264
+      WHERE number = 'FA-2026-0004' AND NOT EXISTS (SELECT 1 FROM invoices WHERE year = 2026 AND seq = 264)` },
+    { sql: `UPDATE invoices SET seq = seq + 17, number = printf('F%d%03d', year, seq + 17)
+      WHERE year = 2026 AND seq BETWEEN 247 AND 263 AND number LIKE 'F2026%'` },
+  ])
 
   // L'ancien libellé « Administrateur » (connexion par code PIN) devient Valérie
   await tursoRequest([
