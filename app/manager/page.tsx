@@ -1338,6 +1338,32 @@ function FondsTab() {
     setTSubmitting(false)
   }
  
+  // Remettre la caisse à un montant donné, pour une date : ligne « Ajustement » datée de ce jour-là,
+  // qui ne touche que la caisse (pas le coffre). Le solde du soir de cette date devient le montant saisi.
+  const [aDate, setADate] = useState(new Date().toISOString().split('T')[0])
+  const [aCurrency, setACurrency] = useState<'MAD' | 'EUR'>('MAD')
+  const [aMontant, setAMontant] = useState('')
+  const [aSaving, setASaving] = useState(false)
+  const soldeAu = useCallback((d: string, cur: 'MAD' | 'EUR') => {
+    const ligne = caisseRows.find(r => r.currency === cur && r.date <= d) // caisseRows : plus récent en premier
+    return ligne ? ligne.solde : 0
+  }, [caisseRows])
+  const aSolde = aDate ? soldeAu(aDate, aCurrency) : 0
+  const aEcart = aMontant !== '' ? Math.round((parseFloat(aMontant) - aSolde) * 100) / 100 : null
+  async function submitAjustement(e: React.FormEvent) {
+    e.preventDefault()
+    if (aEcart === null || isNaN(aEcart) || Math.abs(aEcart) < 0.01) return
+    setASaving(true)
+    const [y, m, j] = aDate.split('-')
+    const r = await fetch('/api/fonds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      direction: aEcart > 0 ? 'in' : 'out', date: aDate, amount: Math.abs(aEcart), currency: aCurrency, category: 'Ajustement',
+      description: `Fond de caisse remis à ${fmt(parseFloat(aMontant))} ${aCurrency} le ${j}/${m}/${y} (solde avant : ${fmt(aSolde)})`,
+    }) }).catch(() => null)
+    setASaving(false)
+    if (r && r.ok) { setAMontant(''); await reload(); flash(`✓ Fond de caisse remis à ${fmt(parseFloat(aMontant))} ${aCurrency} le ${j}/${m}/${y}`) }
+    else flash("Erreur : l'ajustement n'a pas été enregistré.")
+  }
+
   async function confirmDeleteTransfer(id: string) {
     await fetch(`/api/transfers?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
     setDeleteTransfer(null)
@@ -1430,6 +1456,30 @@ function FondsTab() {
         )}
       </div>
  
+      {/* Remettre la caisse à un montant pour une date */}
+      <div className="card" style={{ marginBottom: '1.25rem' }}>
+        <h3 style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '0.35rem', color: '#6366F1' }}>✏️ Remettre le fond de caisse à un montant</h3>
+        <p style={{ fontSize: '0.78rem', color: '#888', marginBottom: '0.75rem' }}>Le solde du soir de la date choisie devient le montant saisi. Une ligne « Ajustement » est ajoutée ce jour-là (le coffre n&apos;est pas touché) ; les mouvements des jours suivants repartent de ce montant.</p>
+        <form onSubmit={submitAjustement} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', alignItems: 'end' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>Date</label>
+            <input className="form-input" type="date" required value={aDate} onChange={e => setADate(e.target.value)} />
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>Devise</label>
+            <select className="form-input" value={aCurrency} onChange={e => setACurrency(e.target.value as 'MAD' | 'EUR')}><option value="MAD">MAD (dhs)</option><option value="EUR">EUR</option></select>
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>Nouveau fond de caisse</label>
+            <input className="form-input" type="number" step="0.01" required value={aMontant} onChange={e => setAMontant(e.target.value)} placeholder={`ex. 1000 ${aCurrency}`} />
+          </div>
+          <button type="submit" className="btn-primary" disabled={aSaving || aEcart === null || Math.abs(aEcart) < 0.01} style={{ background: '#6366F1', opacity: aEcart === null || Math.abs(aEcart) < 0.01 ? 0.5 : 1 }}>
+            {aSaving ? 'Enregistrement…' : 'Remettre à ce montant'}
+          </button>
+        </form>
+        {aDate && <p style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}>Solde le soir du {aDate.split('-').reverse().join('/')} : <b>{fmt(aSolde)} {aCurrency}</b>{aEcart !== null && !isNaN(aEcart) && (Math.abs(aEcart) < 0.01 ? ' · déjà à ce montant' : <> · ajustement de <b style={{ color: aEcart > 0 ? 'var(--green)' : 'var(--red)' }}>{aEcart > 0 ? '+' : ''}{fmt(aEcart)} {aCurrency}</b></>)}</p>}
+      </div>
+
       {/* Transfert coffre ↔ fond de caisse */}
       <div className="card" style={{ marginBottom: '1.25rem' }}>
         <h3 style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '0.75rem', color: '#6366F1' }}>🔁 Transfert coffre fort ↔ fond de caisse</h3>

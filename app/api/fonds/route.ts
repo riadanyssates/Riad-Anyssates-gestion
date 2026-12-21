@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     } else {
       const isAuth = await getManagerSession()
       if (!isAuth) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
-      empName = employee_name
+      empName = employee_name || getManagerName()
     }
 
     if (!direction || !date || !amount || !category || !empName) {
