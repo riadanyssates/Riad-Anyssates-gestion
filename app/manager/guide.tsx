@@ -75,6 +75,7 @@ export default function ManagerGuide({ onClose }: { onClose: () => void }) {
         <h3 style={h3}>Ajouter une saisie – bouton + Ajouter</h3>
         <ol style={list}>
           <li style={li}>Déposez la photo ou le PDF de la facture : la date, le fournisseur et les montants se remplissent seuls. Si aucune année n&apos;est lisible, l&apos;année en cours est prise par défaut. Le justificatif est facultatif : vous pouvez l&apos;ajouter plus tard depuis la colonne Justificatif ou l&apos;onglet Comptable.</li>
+          <li style={li}><b>Facture de plusieurs pages</b> : touchez <b>📑 Plusieurs pages</b> (ou <b>➕ Ajouter une page</b> après une première photo), photographiez chaque page, puis <b>Créer le PDF</b> : un seul PDF est joint. Vous pouvez aussi sélectionner plusieurs photos d&apos;un coup avec 📁 Fichier.</li>
           <li style={li}>Vérifiez l&apos;employé (vous par défaut), la catégorie, le mode de paiement et le montant.</li>
           <li style={li}>Paiement en <b>espèces</b> : indiquez si l&apos;argent passe par le <b>fond de caisse</b> ou par le <b>coffre fort</b>.</li>
           <li style={li}>Remplissez si besoin le <b>N° de facture/chèque</b> et la <b>description</b>.</li>

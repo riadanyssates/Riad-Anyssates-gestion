@@ -4,6 +4,8 @@ import { useSearchParams } from 'next/navigation'
 import type { Entry, FondsEntry } from '@/types'
 import { Suspense } from 'react'
 import { openAttachment } from '@/lib/attachments'
+import { MultiPageButton } from '../multi-page'
+import { filesToOne } from '@/lib/multipage'
 import EmployeeGuide from './guide'
 import { DateRangeFilter, EMPTY_RANGE, inRange, type DateRange } from '../manager/date-range'
  
@@ -152,7 +154,7 @@ function DepenseForm({ token }: { token: string }) {
       fd.append('file', f)
       fd.append('type', 'cb')
       const ctrl = new AbortController()
-      const timer = setTimeout(() => ctrl.abort(), 20000)
+      const timer = setTimeout(() => ctrl.abort(), f.type === 'application/pdf' ? 45000 : 20000)
       const r = await fetch('/api/extract-invoice', { method: 'POST', body: fd, headers: { 'x-employee-token': token }, signal: ctrl.signal })
       clearTimeout(timer)
       if (r.ok) {
@@ -187,8 +189,8 @@ function DepenseForm({ token }: { token: string }) {
       e.preventDefault()
       e.stopPropagation()
       setDragCounter(0)
-      const f = e.dataTransfer?.files[0]
-      if (f) processInvoiceFileRef.current(f)
+      const files = Array.from(e.dataTransfer?.files || [])
+      if (files.length) filesToOne(files).then(f => processInvoiceFileRef.current(f)).catch(err => setError((err as Error).message))
     }
     el.addEventListener('dragenter', onDragEnter)
     el.addEventListener('dragover', onDragOver)
@@ -203,8 +205,10 @@ function DepenseForm({ token }: { token: string }) {
   }, [])
  
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]
-    if (f) processInvoiceFile(f)
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    setError('')
+    if (files.length) filesToOne(files).then(processInvoiceFile).catch(err => setError((err as Error).message))
   }
  
   async function fileToBase64(file: File): Promise<string> {
@@ -319,20 +323,22 @@ function DepenseForm({ token }: { token: string }) {
               <div>
                 <div style={{ fontSize: '1.5rem', marginBottom: '0.25rem' }}>{dragCounter > 0 ? '⬇️' : '📄'}</div>
                 <div style={{ fontSize: '0.85rem', color: '#666', marginBottom: '0.75rem' }}>Glisser votre facture ici</div>
-                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
                   <label style={{ padding: '0.5rem 0.875rem', background: '#FFF5F0', border: '1px solid var(--terracotta)', borderRadius: '0.5rem', color: 'var(--terracotta)', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
                     📷 Photo
                     <input type="file" accept="image/*" capture="environment" onChange={handleFile} style={{ display: 'none' }} />
                   </label>
                   <label style={{ padding: '0.5rem 0.875rem', background: '#F8F8F8', border: '1px solid #ddd', borderRadius: '0.5rem', color: '#555', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
                     📁 Fichier
-                    <input type="file" accept="image/*,application/pdf" onChange={handleFile} style={{ display: 'none' }} />
+                    <input type="file" accept="image/*,application/pdf" multiple onChange={handleFile} style={{ display: 'none' }} />
                   </label>
+                  <MultiPageButton onFile={processInvoiceFile} />
                 </div>
               </div>
             )}
+            {invoiceFile && !extracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={invoiceFile} onFile={processInvoiceFile} /></div>}
           </div>
-          <input ref={fileRef} type="file" accept="image/*,application/pdf" onChange={handleFile} style={{ display: 'none' }} />
+          <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFile} style={{ display: 'none' }} />
         </div>
  
 
@@ -478,7 +484,7 @@ function EncaissementForm({ token }: { token: string }) {
       fd.append('file', f)
       fd.append('type', 'cash')
       const ctrl = new AbortController()
-      const timer = setTimeout(() => ctrl.abort(), 20000)
+      const timer = setTimeout(() => ctrl.abort(), f.type === 'application/pdf' ? 45000 : 20000)
       const r = await fetch('/api/extract-invoice', { method: 'POST', body: fd, headers: { 'x-employee-token': token }, signal: ctrl.signal })
       clearTimeout(timer)
       if (r.ok) {
@@ -509,8 +515,8 @@ function EncaissementForm({ token }: { token: string }) {
       e.preventDefault()
       e.stopPropagation()
       setDragCounter(0)
-      const f = e.dataTransfer?.files[0]
-      if (f) processTicketFileRef.current(f)
+      const files = Array.from(e.dataTransfer?.files || [])
+      if (files.length) filesToOne(files).then(f => processTicketFileRef.current(f)).catch(err => setError((err as Error).message))
     }
     el.addEventListener('dragenter', onDragEnter)
     el.addEventListener('dragover', onDragOver)
@@ -525,8 +531,10 @@ function EncaissementForm({ token }: { token: string }) {
   }, [])
  
   function handleTicket(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]
-    if (f) processTicketFile(f)
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    setError('')
+    if (files.length) filesToOne(files).then(processTicketFile).catch(err => setError((err as Error).message))
   }
  
   async function fileToBase64(file: File): Promise<string> {
@@ -627,20 +635,22 @@ function EncaissementForm({ token }: { token: string }) {
               <div>
                 <div style={{ fontSize: '1.5rem', marginBottom: '0.25rem' }}>{dragCounter > 0 ? '⬇️' : '🧾'}</div>
                 <div style={{ fontSize: '0.85rem', color: '#666', marginBottom: '0.75rem' }}>Glisser votre ticket ici</div>
-                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
                   <label style={{ padding: '0.5rem 0.875rem', background: '#F0FDF4', border: '1px solid var(--green)', borderRadius: '0.5rem', color: 'var(--green)', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
                     📷 Photo
                     <input type="file" accept="image/*" capture="environment" onChange={handleTicket} style={{ display: 'none' }} />
                   </label>
                   <label style={{ padding: '0.5rem 0.875rem', background: '#F8F8F8', border: '1px solid #ddd', borderRadius: '0.5rem', color: '#555', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
                     📁 Fichier
-                    <input type="file" accept="image/*,application/pdf" onChange={handleTicket} style={{ display: 'none' }} />
+                    <input type="file" accept="image/*,application/pdf" multiple onChange={handleTicket} style={{ display: 'none' }} />
                   </label>
+                  <MultiPageButton onFile={processTicketFile} />
                 </div>
               </div>
             )}
+            {ticketFile && !extracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={ticketFile} onFile={processTicketFile} /></div>}
           </div>
-          <input ref={ticketRef} type="file" accept="image/*,application/pdf" onChange={handleTicket} style={{ display: 'none' }} />
+          <input ref={ticketRef} type="file" accept="image/*,application/pdf" multiple onChange={handleTicket} style={{ display: 'none' }} />
         </div>
  
 

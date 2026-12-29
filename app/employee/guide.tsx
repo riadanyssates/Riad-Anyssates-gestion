@@ -52,6 +52,7 @@ export default function EmployeeGuide({ onClose }: { onClose: () => void }) {
         <p style={p}>Commencez toujours par la photo de la facture : l&apos;application lit le document et remplit la date, le fournisseur et les montants à votre place.</p>
         <ol style={list}>
           <li style={li}>En haut du formulaire, touchez <b>📷 Photo</b> pour photographier la facture, ou <b>📁 Fichier</b> pour choisir une photo ou un PDF déjà enregistré.</li>
+          <li style={li}><b>Facture de plusieurs pages</b> : touchez <b>📑 Plusieurs pages</b>, photographiez les pages une par une, puis <b>Créer le PDF</b>. Déjà pris la première page ? Touchez <b>➕ Ajouter une page</b>.</li>
           <li style={li}>Attendez quelques secondes le message « Analyse en cours… » : les champs se remplissent tout seuls.</li>
           <li style={li}>Vérifiez et corrigez si besoin :
             <ul style={{ ...list, margin: '0.3rem 0 0' }}>

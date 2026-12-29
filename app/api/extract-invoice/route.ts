@@ -88,6 +88,11 @@ ${dateRule}
 }
 Réponds UNIQUEMENT avec le JSON.`
  
+  // Facture de plusieurs pages : le bon montant est le total final, pas un sous-total ou un « à reporter »
+  const pagesRule = isPdf
+    ? '\nLe document peut comporter plusieurs pages : elles forment une seule et même facture. La date et le fournisseur sont en général sur la première page, et le montant total final sur la dernière. Ne prends jamais un sous-total de page ni un montant « à reporter » pour le total.'
+    : ''
+
   const contentItem = isImage
     ? { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } }
     : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } }
@@ -103,10 +108,10 @@ Réponds UNIQUEMENT avec le JSON.`
       },
       body: JSON.stringify({
         model: 'claude-haiku-4-5-20251001',
-        max_tokens: 512,
+        max_tokens: 1024,
         messages: [{
           role: 'user',
-          content: [contentItem, { type: 'text', text: prompt }],
+          content: [contentItem, { type: 'text', text: prompt + pagesRule }],
         }],
       }),
     })

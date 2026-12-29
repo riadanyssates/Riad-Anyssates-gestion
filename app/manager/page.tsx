@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation'
 import type { Entry, Employee, DashboardStats, FondsEntry } from '@/types'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 import { openAttachment, fileToDataUrl } from '@/lib/attachments'
+import { MultiPageButton } from '../multi-page'
+import { filesToOne } from '@/lib/multipage'
 import ManagerGuide from './guide'
 import NotificationBell from './notifications'
 import { StatementsPanel, StatementsMonthPanel, STATEMENT_LABELS, type StatementSource } from './statements'
@@ -511,8 +513,8 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
       e.preventDefault()
       e.stopPropagation()
       setFDragCounter(0)
-      const f = e.dataTransfer?.files[0]
-      if (f) processFileRef.current(f)
+      const files = Array.from(e.dataTransfer?.files || [])
+      if (files.length) filesToOne(files).then(f => processFileRef.current(f)).catch(err => setFormError((err as Error).message))
     }
     el.addEventListener('dragenter', onDragEnter)
     el.addEventListener('dragover', onDragOver)
@@ -527,9 +529,11 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
   }, [showForm, fInvoice])
  
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    processFile(file)
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    setFormError('')
+    try { processFile(await filesToOne(files)) } catch (err) { setFormError((err as Error).message) }
   }
  
   async function fileToBase64(file: File): Promise<string> {
@@ -560,11 +564,11 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
   }
  
   async function handleRowUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file || pendingUploadEntry === null) return
+    const files = Array.from(e.target.files || [])
+    if (!files.length || pendingUploadEntry === null) return
     setUploadingEntryId(pendingUploadEntry)
     try {
-      const url = await fileToBase64(file)
+      const url = await fileToBase64(await filesToOne(files))
       await fetch(`/api/entries/${pendingUploadEntry}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invoice_url: url }) })
       fetchEntries(true)
     } catch { /* ignore */ }
@@ -874,15 +878,16 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
                   <div>
                     <div style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>{fDragCounter > 0 ? '⬇️' : (type === 'cb' ? '📄' : '🧾')}</div>
                     <div style={{ fontSize: '0.85rem', color: '#666', marginBottom: '0.75rem' }}>{type === 'cb' ? 'Glisser la facture ici' : 'Glisser le ticket ici'}</div>
-                    <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                    <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
                       <label style={{ padding: '0.5rem 0.875rem', background: type === 'cb' ? '#FFF5F0' : '#F0FDF4', border: `1px solid ${type === 'cb' ? 'var(--terracotta)' : 'var(--green)'}`, borderRadius: '0.5rem', color: type === 'cb' ? 'var(--terracotta)' : 'var(--green)', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
                         📷 Photo
                         <input type="file" accept="image/*" capture="environment" onChange={handleFileSelect} style={{ display: 'none' }} />
                       </label>
                       <label style={{ padding: '0.5rem 0.875rem', background: '#F8F8F8', border: '1px solid #ddd', borderRadius: '0.5rem', color: '#555', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
                         📁 Fichier
-                        <input type="file" accept="image/*,application/pdf" onChange={handleFileSelect} style={{ display: 'none' }} />
+                        <input type="file" accept="image/*,application/pdf" multiple onChange={handleFileSelect} style={{ display: 'none' }} />
                       </label>
+                      <MultiPageButton onFile={processFile} />
                     </div>
                     {type === 'cash' && (
                       <button type="button" onClick={() => setFInvoice(true)} disabled={taxRate === null}
@@ -893,9 +898,10 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
                     <div style={{ fontSize: '0.72rem', color: '#aaa', marginTop: '0.5rem' }}>Image ou PDF — les champs seront remplis automatiquement{type === 'cash' ? ' · ou créez la facture client (nuits, personnes, taxe de séjour)' : ''}</div>
                   </div>
                 )}
+                {fFile && !fExtracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={fFile} onFile={processFile} /></div>}
               </div>
               )}
-              <input ref={fFileRef} type="file" accept="image/*,application/pdf" onChange={handleFileSelect} style={{ display: 'none' }} />
+              <input ref={fFileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFileSelect} style={{ display: 'none' }} />
             </div>
  
             {/* Champs auto-remplis et modifiables */}
@@ -1086,7 +1092,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
         </div>
       )}
  
-      <input ref={rowFileRef} type="file" accept="image/*,application/pdf" onChange={handleRowUpload} style={{ display: 'none' }} />
+      <input ref={rowFileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleRowUpload} style={{ display: 'none' }} />
 
       {invoiceFor && taxRate !== null && (
         <InvoiceModal entry={invoiceFor} invoice={invoiceByEntry[invoiceFor.id] ?? null} taxRate={taxRate} childRate={childRate} rates={tvaRates}
@@ -1191,6 +1197,7 @@ function EditEntryModal({ entry, type, employees, categories, paymentModes, toDa
               : <span style={{ color: '#888' }}>Aucun</span>}
             <label className="btn-secondary" style={{ cursor: 'pointer', fontSize: '0.8rem', padding: '0.3rem 0.6rem' }}>{entry.invoice_url || file ? 'Remplacer' : 'Ajouter'}
               <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) { setFile(f); setRemoveFile(false) } }} /></label>
+            <MultiPageButton current={file} onFile={f => { setFile(f); setRemoveFile(false) }} style={{ padding: '0.3rem 0.6rem' }} />
             {(entry.invoice_url || file) && !removeFile && <button type="button" className="btn-secondary" style={{ fontSize: '0.8rem', padding: '0.3rem 0.6rem' }} onClick={() => { setFile(null); setRemoveFile(!!entry.invoice_url) }}>Retirer</button>}
             {removeFile && <button type="button" className="btn-secondary" style={{ fontSize: '0.8rem', padding: '0.3rem 0.6rem' }} onClick={() => setRemoveFile(false)}>Annuler le retrait</button>}
           </div>
@@ -2075,8 +2082,8 @@ function CoffreTab() {
       e.preventDefault()
       e.stopPropagation()
       setFDragCounter(0)
-      const f = e.dataTransfer?.files[0]
-      if (f) processFileRef.current(f)
+      const files = Array.from(e.dataTransfer?.files || [])
+      if (files.length) filesToOne(files).then(f => processFileRef.current(f)).catch(err => setFormError((err as Error).message))
     }
     el.addEventListener('dragenter', onDragEnter)
     el.addEventListener('dragover', onDragOver)
@@ -2091,9 +2098,11 @@ function CoffreTab() {
   }, [showForm])
  
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    processFile(file)
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    setFormError('')
+    try { processFile(await filesToOne(files)) } catch (err) { setFormError((err as Error).message) }
   }
  
   async function fileToBase64(file: File): Promise<string> {
@@ -2124,11 +2133,11 @@ function CoffreTab() {
   }
  
   async function handleRowUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file || pendingUploadEntry === null) return
+    const files = Array.from(e.target.files || [])
+    if (!files.length || pendingUploadEntry === null) return
     setUploadingEntryId(pendingUploadEntry)
     try {
-      const url = await fileToBase64(file)
+      const url = await fileToBase64(await filesToOne(files))
       await fetch(`/api/coffre/${pendingUploadEntry}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invoice_url: url }) })
       fetchEntries(true)
     } catch { /* ignore */ }
@@ -2232,21 +2241,23 @@ function CoffreTab() {
                   <div>
                     <div style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>{fDragCounter > 0 ? '⬇️' : '📄'}</div>
                     <div style={{ fontSize: '0.85rem', color: '#666', marginBottom: '0.75rem' }}>Glisser la facture ici</div>
-                    <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                    <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
                       <label style={{ padding: '0.5rem 0.875rem', background: '#F3F4F6', border: '1px solid #374151', borderRadius: '0.5rem', color: '#374151', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
                         📷 Photo
                         <input type="file" accept="image/*" capture="environment" onChange={handleFileSelect} style={{ display: 'none' }} />
                       </label>
                       <label style={{ padding: '0.5rem 0.875rem', background: '#F8F8F8', border: '1px solid #ddd', borderRadius: '0.5rem', color: '#555', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
                         📁 Fichier
-                        <input type="file" accept="image/*,application/pdf" onChange={handleFileSelect} style={{ display: 'none' }} />
+                        <input type="file" accept="image/*,application/pdf" multiple onChange={handleFileSelect} style={{ display: 'none' }} />
                       </label>
+                      <MultiPageButton onFile={processFile} />
                     </div>
                     <div style={{ fontSize: '0.72rem', color: '#aaa', marginTop: '0.5rem' }}>Image ou PDF — les champs date/montant seront remplis automatiquement</div>
                   </div>
                 )}
+                {fFile && !fExtracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={fFile} onFile={processFile} /></div>}
               </div>
-              <input ref={fFileRef} type="file" accept="image/*,application/pdf" onChange={handleFileSelect} style={{ display: 'none' }} />
+              <input ref={fFileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFileSelect} style={{ display: 'none' }} />
             </div>
  
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
@@ -2365,7 +2376,7 @@ function CoffreTab() {
         </div>
       )}
  
-      <input ref={rowFileRef} type="file" accept="image/*,application/pdf" onChange={handleRowUpload} style={{ display: 'none' }} />
+      <input ref={rowFileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleRowUpload} style={{ display: 'none' }} />
  
       {deleteModal !== null && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
@@ -2493,13 +2504,13 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
   }
 
   async function handleFile(ev: React.ChangeEvent<HTMLInputElement>) {
-    const file = ev.target.files?.[0]
+    const files = Array.from(ev.target.files || [])
     const id = uploadFor
     if (fileRef.current) fileRef.current.value = ''
-    if (!file || id === null) return
+    if (!files.length || id === null) return
     setUploadingId(id)
     try {
-      const url = await fileToDataUrl(file)
+      const url = await fileToDataUrl(await filesToOne(files))
       const r = await fetch(`/api/entries/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invoice_url: url }) })
       if (!r.ok) throw new Error(String(r.status))
       setAllEntries(prev => prev.map(e => e.id === id ? { ...e, invoice_url: url } : e))
@@ -2558,7 +2569,7 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
         </button>
         {exportError && <span style={{ color: 'var(--red)', fontSize: '0.8rem' }}>{exportError}</span>}
         {uploadError && <span style={{ color: 'var(--red)', fontSize: '0.8rem' }}>{uploadError}</span>}
-        <input ref={fileRef} type="file" accept="image/*,application/pdf" onChange={handleFile} style={{ display: 'none' }} />
+        <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFile} style={{ display: 'none' }} />
         <span style={{ marginLeft: 'auto', display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.85rem' }}>
           {Object.entries(totals).map(([cur, t]) => (
             <span key={cur}>

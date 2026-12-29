@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openAttachment, fileToDataUrl } from '@/lib/attachments'
 import { PAYABLE_SUPPLIERS, PAYABLE_OTHER_CATEGORY, payableCategory, supplierMode, type Payable } from '@/lib/payables'
+import { MultiPageButton } from '../multi-page'
 import { DateRangeFilter, EMPTY_RANGE, inRange, rangeActive, type DateRange } from './date-range'
 
 const fmt = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202F/g, '\u00A0') // espace insécable classique : la recherche Ctrl+F (Firefox) retrouve « 65 400 »
@@ -389,6 +390,7 @@ export default function PayablesTab() {
           <div style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <input ref={fileRef} type="file" accept="image/*,application/pdf" style={{ display: 'none' }} onChange={e => setDraft({ ...draft, file: e.target.files?.[0] || null })} />
             <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}>📎 {draft.file ? draft.file.name : `Joindre ${draft.kind === 'bon' ? 'le bon' : 'la facture'} (photo ou PDF)`}</button>
+            <MultiPageButton current={draft.file} onFile={f => setDraft({ ...draft, file: f })} />
             <button type="button" className="btn-primary" disabled={saving} onClick={save}>{saving ? 'Enregistrement…' : draft.id ? 'Enregistrer' : 'Ajouter'}</button>
           </div>
         </div>
