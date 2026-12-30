@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import sql, { ensureDb } from '@/lib/db'
 import { getManagerSession, getManagerName } from '@/lib/auth'
 import { notify, fmtAmount } from '@/lib/notify'
+import { mergeSplits, splitDescription, sumSplits, type Split } from '@/lib/splits'
  
 export const dynamic = 'force-dynamic'
  
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
   try {
     await ensureDb()
     const body = await req.json()
-    const { type, date, amount, category, supplier, payment, description, currency, invoice_url, token, employee_name, amount_ht, tva_rate, reference, cash_location, to_accountant } = body
+    const { type, date, amount, supplier, payment, currency, invoice_url, token, employee_name, amount_ht, tva_rate, reference, cash_location, to_accountant } = body
  
     let empName: string
  
@@ -80,6 +81,17 @@ export async function POST(req: NextRequest) {
       empName = employee_name || getManagerName()
     }
  
+    // Ticket ventilé : une seule dépense au montant total, avec sa répartition par catégorie
+    let category = body.category, description = body.description, splits: Split[] = []
+    if (Array.isArray(body.splits) && body.splits.length) {
+      const list: Split[] = body.splits.map((s: { category?: unknown; amount?: unknown }) => ({ category: String(s?.category ?? '').trim().slice(0, 80), amount: Number(s?.amount) }))
+      if (list.some(s => !s.category || !(s.amount > 0) || !isFinite(s.amount))) return NextResponse.json({ error: 'Répartition invalide' }, { status: 400 })
+      splits = mergeSplits(list)
+      if (Math.abs(sumSplits(splits) - Number(amount)) >= 0.01) return NextResponse.json({ error: 'La répartition ne correspond pas au total du ticket' }, { status: 400 })
+      category = splits[0].category
+      description = splitDescription(description, splits)
+    }
+
     if (!type || !date || !amount || !category || !empName) {
       return NextResponse.json({ error: 'Champs manquants' }, { status: 400 })
     }
@@ -89,8 +101,8 @@ export async function POST(req: NextRequest) {
     // Encaissement saisi par un employé : il part dans Comptable › Factures de vente,
     // où Valérie ou Nicolas complètent la facture client
     const result = await sql`
-      INSERT INTO entries (employee_name, type, date, amount, category, supplier, payment, description, currency, invoice_url, amount_ht, tva_rate, reference, cash_location, to_accountant, status, validated_at)
-      VALUES (${empName}, ${type}, ${date}, ${amount}, ${category}, ${supplier || null}, ${payment || null}, ${description || null}, ${currency || 'MAD'}, ${invoice_url || null}, ${amount_ht || null}, ${tva_rate || null}, ${reference || null}, ${payment === 'Espèces' ? (cash_location === 'coffre' ? 'coffre' : 'fonds') : null}, ${to_accountant || (token && type === 'cash') ? 1 : 0}, ${token ? 'pending' : 'validated'}, ${token ? null : new Date().toISOString().replace('T', ' ').slice(0, 19)})
+      INSERT INTO entries (employee_name, type, date, amount, category, supplier, payment, description, currency, invoice_url, amount_ht, tva_rate, reference, cash_location, to_accountant, splits, status, validated_at)
+      VALUES (${empName}, ${type}, ${date}, ${amount}, ${category}, ${supplier || null}, ${payment || null}, ${description || null}, ${currency || 'MAD'}, ${invoice_url || null}, ${amount_ht || null}, ${tva_rate || null}, ${reference || null}, ${payment === 'Espèces' ? (cash_location === 'coffre' ? 'coffre' : 'fonds') : null}, ${to_accountant || (token && type === 'cash') ? 1 : 0}, ${splits.length ? JSON.stringify(splits) : null}, ${token ? 'pending' : 'validated'}, ${token ? null : new Date().toISOString().replace('T', ' ').slice(0, 19)})
       RETURNING *
     `
  
@@ -101,7 +113,7 @@ export async function POST(req: NextRequest) {
       kind: 'entry',
       actor,
       title: `${actor} : nouvelle ${kindLabel}${actor !== empName ? ` (pour ${empName})` : ''}`,
-      body: [fmtAmount(amount, currency), category, supplier, payment].filter(Boolean).join(' · '),
+      body: [fmtAmount(amount, currency), splits.length ? splits.map(s => s.category).join(' + ') : category, supplier, payment].filter(Boolean).join(' · '),
       url: '/manager',
     })
 

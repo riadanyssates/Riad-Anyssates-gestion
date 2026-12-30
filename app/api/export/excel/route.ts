@@ -1,3 +1,4 @@
+import { splitsOf } from '@/lib/splits'
 import { NextResponse } from 'next/server'
 import sql from '@/lib/db'
 import { getManagerSession } from '@/lib/auth'
@@ -136,8 +137,7 @@ export async function GET() {
     depenses.forEach((e) => {
       const amt = Number(e.amount)
       depTotal += amt
-      const cat = (e.category as string) || 'Autre'
-      depByCategoryTotal[cat] = (depByCategoryTotal[cat] || 0) + amt
+      for (const s of splitsOf(e)) depByCategoryTotal[s.category] = (depByCategoryTotal[s.category] || 0) + s.amount
     })
  
     const tdbResultat = encTotal - depTotal // utilisé uniquement pour la couleur (vert/rouge)

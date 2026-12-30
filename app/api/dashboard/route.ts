@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import sql from '@/lib/db'
+import sql, { ensureDb } from '@/lib/db'
+import { mergeSplits, splitsOf } from '@/lib/splits'
 import { getManagerSession } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
@@ -11,6 +12,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
     }
 
+    await ensureDb()
     const { searchParams } = new URL(req.url)
     // month format: 'YYYY-MM' — defaults to current month
     const now = new Date()
@@ -41,10 +43,10 @@ export async function GET(req: NextRequest) {
       sql`SELECT COUNT(*) as count FROM entries WHERE status = 'pending' AND date >= ${from} AND date <= ${to}`,
       sql`SELECT COUNT(*) as count FROM entries WHERE status = 'validated' AND date >= ${from} AND date <= ${to}`,
       sql`
-        SELECT category, SUM(amount) as total
+        SELECT category, splits, SUM(amount) as amount
         FROM entries WHERE type = 'cb'
         AND date >= ${from} AND date <= ${to}
-        GROUP BY category ORDER BY total DESC
+        GROUP BY category, splits, CASE WHEN splits IS NULL THEN 0 ELSE id END
       `,
       sql`
         SELECT category, SUM(amount) as total
@@ -61,7 +63,7 @@ export async function GET(req: NextRequest) {
       total_fonds_out: parseFloat((totalsFonds[0]?.total_out as string) || '0') || 0,
       pending_count: parseInt((pendingCount[0]?.count as string) || '0'),
       validated_count: parseInt((validatedCount[0]?.count as string) || '0'),
-      depenses_by_category: depensesByCategory.map(r => ({ category: r.category, total: parseFloat(r.total as string) })),
+      depenses_by_category: mergeSplits(depensesByCategory.flatMap(splitsOf)).map(s => ({ category: s.category, total: s.amount })),
       encaissements_by_category: encaissementsByCategory.map(r => ({ category: r.category, total: parseFloat(r.total as string) })),
       month,
     })

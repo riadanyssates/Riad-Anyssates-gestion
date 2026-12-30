@@ -69,7 +69,7 @@ export default function EmployeeGuide({ onClose }: { onClose: () => void }) {
         </ol>
         <p style={p}>La facture est <b>obligatoire</b> pour un paiement par CB. Elle est facultative pour les espèces, mais toujours préférable.</p>
         <p style={note}><b>Payer en espèces</b> : la dépense est automatiquement retirée du fond de caisse. Il ne faut donc pas faire de sortie de caisse en plus.</p>
-        <p style={note}><b>Un ticket avec plusieurs types d&apos;achats</b> (supermarché : nourriture et produits d&apos;entretien, par exemple) : cochez <b>✂️ Ventiler ce ticket en plusieurs catégories</b> et répartissez le total, une ligne par catégorie. Pour les tickets de supermarché, l&apos;application propose souvent la répartition elle-même.</p>
+        <p style={note}><b>Un ticket avec plusieurs types d&apos;achats</b> (supermarché : nourriture et produits d&apos;entretien, par exemple) : cochez <b>✂️ Ventiler ce ticket en plusieurs catégories</b> et répartissez le total, une ligne par catégorie. Le ticket reste <b>une seule dépense</b> dans les comptes, au montant total. Pour les tickets de supermarché, l&apos;application propose souvent la répartition elle-même.</p>
 
         <h2 style={h2}>3. Saisir un encaissement (onglet 💵 Encaissement)</h2>
         <p style={p}>Un encaissement, c&apos;est de l&apos;argent reçu par le riad : un client qui paie un extra, un repas, un soin au spa…</p>

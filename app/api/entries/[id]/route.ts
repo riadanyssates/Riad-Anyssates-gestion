@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import sql, { ensureDb } from '@/lib/db'
 import { getManagerSession, canEditAll } from '@/lib/auth'
 import { removeInvoice } from '@/lib/invoice-db'
+import { stripSplitLabel } from '@/lib/splits'
 import { refreshPayableStatus } from '@/lib/payables-db'
 
 export const dynamic = 'force-dynamic'
@@ -42,13 +43,17 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       const tvaRate = num(e.tva_rate, cur.tva_rate)
       const supplier = e.supplier === undefined ? cur.supplier : txt(e.supplier)
       const reference = e.reference === undefined ? cur.reference : txt(e.reference, 120)
-      const description = e.description === undefined ? cur.description : txt(e.description, 1000)
+      let description = e.description === undefined ? cur.description : txt(e.description, 1000)
+      // Montant ou catégorie modifiés : l'ancienne répartition du ticket n'est plus juste, elle est retirée
+      const keepSplits = amount === Number(cur.amount) && category === cur.category
+      if (cur.splits && !keepSplits) description = stripSplitLabel(description) || null
       const toAcc = e.to_accountant === undefined ? cur.to_accountant : (e.to_accountant ? 1 : 0)
       // justificatif : non envoyé = inchangé, null = retiré, texte = remplacé
       const invoiceUrl = e.invoice_url === undefined ? cur.invoice_url : (e.invoice_url ? String(e.invoice_url) : null)
       const result = await sql`UPDATE entries SET date = ${date}, employee_name = ${employee}, category = ${category}, supplier = ${supplier},
         payment = ${payment}, cash_location = ${loc}, reference = ${reference}, description = ${description}, currency = ${currency},
-        amount = ${amount}, amount_ht = ${amountHt}, tva_rate = ${tvaRate}, to_accountant = ${toAcc}, invoice_url = ${invoiceUrl}
+        amount = ${amount}, amount_ht = ${amountHt}, tva_rate = ${tvaRate}, to_accountant = ${toAcc}, invoice_url = ${invoiceUrl},
+        splits = ${keepSplits ? cur.splits : null}
         WHERE id = ${id} RETURNING *`
       // Si l'opération règle une facture fournisseur, le règlement suit la modification
       const pays = await sql`SELECT payable_id FROM payable_payments WHERE entry_id = ${id}`

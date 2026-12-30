@@ -1,4 +1,5 @@
 'use client'
+import { oldSplitGroups, splitsOf } from '@/lib/splits'
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Entry, Employee, DashboardStats, FondsEntry } from '@/types'
@@ -337,6 +338,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
   const [fCardType, setFCardType] = useState<'amex' | 'other'>('amex')
   const [fClientName, setFClientName] = useState('')
   // Dernier encaissement enregistré : proposer d'en créer la facture
+  const [regrouping, setRegrouping] = useState(false)
   const [fLastEntry, setFLastEntry] = useState<Entry | null>(null)
   const { byEntry: invoiceByEntry, taxRate, childRate, tvaRates, reload: reloadInvoices } = useInvoices()
   const [invoiceFor, setInvoiceFor] = useState<Entry | null>(null)
@@ -733,13 +735,28 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
   const shown = entries.filter(e =>
     (!useRange || inRange(e.date, range)) &&
     (!filterNoInvoice || needsInvoice(e)) &&
-    (!filterCategory || e.category === filterCategory) &&
+    (!filterCategory || splitsOf(e).some(s => s.category === filterCategory)) &&
     (!filterPayment || e.payment === filterPayment) &&
     (!supplierQuery || `${e.supplier || ''} ${e.description || ''}`.toLowerCase().includes(supplierQuery)))
-  const categoryOptions = Array.from(new Set([...categories, ...entries.map(e => e.category).filter(Boolean)]))
+  const categoryOptions = Array.from(new Set([...categories, ...entries.flatMap(e => splitsOf(e).map(s => s.category))]))
   const supplierOptions = Array.from(new Set(entries.map(e => (e.supplier || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'))
   const hasExtraFilter = !!(filterStatus || filterEmployee || filterCategory || filterPayment || filterSupplier || filterNoInvoice)
-  const total = shown.reduce((s, e) => s + Number(e.amount), 0)
+  // Avec un filtre catégorie, un ticket ventilé ne compte que pour la part de cette catégorie
+  const total = shown.reduce((s, e) => s + (filterCategory ? splitsOf(e).filter(x => x.category === filterCategory).reduce((n, x) => n + x.amount, 0) : Number(e.amount)), 0)
+
+  // Anciens tickets ventilés encore comptés en plusieurs lignes
+  const oldSplits = type === 'cb' ? oldSplitGroups(entries).filter(g => g.some(e => shown.includes(e))) : []
+  async function regroup(g: Entry[]) {
+    const sum = fmt(g.reduce((s, e) => s + Number(e.amount), 0))
+    if (!window.confirm(`Regrouper ces ${g.length} lignes en une seule dépense de ${sum} ${g[0].currency || 'MAD'} ?\n\n${g.map(e => `${e.category} : ${fmt(Number(e.amount))}`).join('\n')}`)) return
+    setRegrouping(true)
+    const r = await fetch('/api/entries/regroup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: g.map(e => e.id) }) }).catch(() => null)
+    const d = r ? await r.json().catch(() => ({})) : {}
+    if (r && r.ok) { setFormSuccess(`✓ Ticket regroupé en une seule ligne de ${sum}`); setTimeout(() => setFormSuccess(''), 5000) }
+    else window.alert(d.error || 'Regroupement impossible — réessayez.')
+    await fetchEntries(true)
+    setRegrouping(false)
+  }
  
   return (
     <div>
@@ -1001,6 +1018,12 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
       )}
  
  
+      {!loading && oldSplits.map(g => (
+        <div key={g[0].id} className="card" style={{ marginBottom: '1rem', background: '#FFF5F0', border: '1px solid #FDDCCA', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ fontSize: '0.85rem' }}>Une seule facture comptée en <b>{g.length} lignes</b> : {g[0].supplier || 'Ticket ventilé'}, {new Date(g[0].date + 'T00:00:00').toLocaleDateString('fr-FR')}, total <b>{fmt(g.reduce((s, e) => s + Number(e.amount), 0))} {g[0].currency || 'MAD'}</b></span>
+          <button className="btn-primary" disabled={regrouping} onClick={() => regroup(g)}>Regrouper en une ligne</button>
+        </div>
+      ))}
       {loading ? <p>Chargement…</p> : shown.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', color: '#aaa', padding: '2rem' }}>{entries.length === 0 ? (useRange ? 'Aucune entrée sur cette période' : 'Aucune entrée pour ce mois') : 'Aucune entrée ne correspond aux filtres'}</div>
       ) : (
@@ -1031,7 +1054,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
                       onFocus={ev => { ev.target.style.borderColor = '#ddd'; ev.target.style.background = 'white' }} />
                   </td>
                   <td>{e.employee_name}</td>
-                  <td>{e.category}</td>
+                  <td>{splitsOf(e).length > 1 ? splitsOf(e).map(s => <div key={s.category} style={{ fontSize: '0.78rem', whiteSpace: 'nowrap' }}>{s.category} <span style={{ color: '#888' }}>{fmt(s.amount)}</span></div>) : e.category}</td>
                   {type === 'cb' && <td className="col-wrap">{e.supplier || '—'}</td>}
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <select

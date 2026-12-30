@@ -14,6 +14,7 @@ export interface Entry {
   payment?: string
   description?: string
   invoice_url?: string
+  splits?: string | null
   amount_ht?: number
   tva_rate?: number
   status: EntryStatus

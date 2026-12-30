@@ -373,6 +373,8 @@ export async function initDb() {
     `ALTER TABLE payables ADD COLUMN period TEXT`,
     // Bon : facture de fin de mois qui le reprend
     `ALTER TABLE payables ADD COLUMN invoice_id INTEGER`,
+    // Ticket ventilé : répartition du montant par catégorie (JSON), la dépense reste une seule ligne
+    `ALTER TABLE entries ADD COLUMN splits TEXT`,
     // Notes libres (acompte convenu, détail du travail…)
     `ALTER TABLE payables ADD COLUMN notes TEXT`,
   ]) {

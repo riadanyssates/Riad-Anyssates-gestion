@@ -1,4 +1,5 @@
 'use client'
+import { mergeSplits, splitsOf } from '@/lib/splits'
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { Entry, FondsEntry } from '@/types'
@@ -165,12 +166,12 @@ function DepenseForm({ token }: { token: string }) {
         if (data.amount_ht) setAmountHT(String(data.amount_ht))
         if (data.tva_rate) setTvaRate(String(data.tva_rate))
         if (data.is_supermarche && Array.isArray(data.items) && data.items.length > 0) {
-          setSplitMode(true)
-          setSplitLines(data.items.map((item: { category: string; amount: number; label?: string }) => ({
-            category: item.category,
-            amount: String(item.amount),
-            description: item.label || '',
-          })))
+          // Une ligne par catégorie (et non par produit) ; une seule catégorie = rien à ventiler
+          const parts = mergeSplits(data.items.map((i: { category: string; amount: number }) => ({ category: DEPENSES_CATEGORIES.includes(i.category) ? i.category : 'Divers', amount: Number(i.amount) || 0 })))
+          if (parts.length > 1) {
+            setSplitMode(true)
+            setSplitLines(parts.map((s, i) => ({ id: i + 1, category: s.category, amount: String(s.amount) })))
+          } else { setSplitMode(false); setCategory(parts[0].category) }
         }
       }
     } catch { /* silent */ }
@@ -260,22 +261,20 @@ function DepenseForm({ token }: { token: string }) {
  
     try {
       if (splitMode) {
-        // Create one entry per split line
-        const results = await Promise.all(splitLines.map(line =>
-          fetch('/api/entries', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ type: 'cb', date, amount: parseFloat(line.amount), currency, category: line.category, supplier, payment, description: `${description ? description + ' — ' : ''}Ticket ventilé`, invoice_url, token }),
-          })
-        ))
-        if (results.every(r => r.ok)) {
-          setSuccess(`Ticket ventilé en ${splitLines.length} postes ✓`)
-          setAmount(''); setSupplier(''); setDescription(''); setInvoiceFile(null); setInvoicePreview(null)
+        // Une seule facture = une seule dépense au montant total ; la répartition l'accompagne
+        const r = await fetch('/api/entries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'cb', date, amount: parseFloat(amount), currency, supplier, payment, description, invoice_url, token, amount_ht: amountHT ? parseFloat(amountHT) : null, tva_rate: tvaRate ? parseFloat(tvaRate) : null, splits: splitLines.map(l => ({ category: l.category, amount: parseFloat(l.amount) })) }),
+        })
+        if (r.ok) {
+          setSuccess('Ticket ventilé enregistré en une seule dépense ✓')
+          setAmount(''); setAmountHT(''); setTvaRate(''); setSupplier(''); setDescription(''); setInvoiceFile(null); setInvoicePreview(null)
           setCategory(DEPENSES_CATEGORIES[0]); setPayment(PAYMENT_MODES[0]); setCurrency('MAD')
           setDate(new Date().toISOString().split('T')[0]); setSplitMode(false)
           setSplitLines([{ id: 1, category: DEPENSES_CATEGORIES[0], amount: '' }, { id: 2, category: DEPENSES_CATEGORIES[1], amount: '' }])
           if (fileRef.current) fileRef.current.value = ''
-        } else { setError('Erreur lors de la création des lignes.') }
+        } else { const d = await r.json().catch(() => ({})); setError(d.error || 'Erreur.') }
       } else {
         const r = await fetch('/api/entries', {
           method: 'POST',
@@ -899,7 +898,7 @@ function EmployeeHistory({ token }: { token: string }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: e.type === 'cb' ? 'var(--terracotta)' : 'var(--green)', textTransform: 'uppercase' }}>{e.type === 'cb' ? 'Dépense' : 'Encaissement'}</span>
-                    <div style={{ fontWeight: 600, marginTop: '0.1rem' }}>{e.category}</div>
+                    <div style={{ fontWeight: 600, marginTop: '0.1rem' }}>{e.type === 'cb' ? splitsOf(e).map(s => s.category).join(' + ') : e.category}</div>
                     {e.supplier && <div style={{ fontSize: '0.8rem', color: '#888' }}>{e.supplier}</div>}
                     {e.payment && <div style={{ fontSize: '0.8rem', color: '#888' }}>{e.payment}</div>}
                     {e.description && <div style={{ fontSize: '0.8rem', color: '#888', marginTop: '0.15rem' }}>{e.description}</div>}
