@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Entry, Employee, DashboardStats, FondsEntry } from '@/types'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
-import { openAttachment, fileToDataUrl, downloadAttachmentPdf, invoiceFileName } from '@/lib/attachments'
+import { openAttachment, fileToDataUrl, downloadAttachmentPdf, invoiceFileName, saveBlobAs } from '@/lib/attachments'
 import { MultiPageButton } from '../multi-page'
 import { filesToOne } from '@/lib/multipage'
 import ManagerGuide from './guide'
@@ -2531,6 +2531,28 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
     setExporting(false)
   }
  
+  // Un PDF par facture, réunis dans un ZIP (noms : mois + jour + fournisseur)
+  const [zipping, setZipping] = useState(false)
+  const [zipInfo, setZipInfo] = useState('')
+  async function exportZip() {
+    if (rows.length === 0) return
+    setZipping(true); setExportError(''); setZipInfo('')
+    try {
+      const { buildInvoicesZip } = await import('@/lib/invoices-zip')
+      const { zip, count, missing } = await buildInvoicesZip(rows, type === 'cash' ? invoiceByEntry : {})
+      if (count === 0) setExportError('Aucun justificatif à télécharger sur cette période.')
+      else {
+        // nom sans accents ni apostrophe, sinon certains navigateurs l'ignorent
+        saveBlobAs(zip, `Comptable - ${exportTitle}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/ +/g, ' ').trim() + '.zip')
+        setZipInfo(`${count} PDF${missing ? ` · ${missing} sans justificatif` : ''}`)
+      }
+    } catch (err) {
+      console.error(err)
+      setExportError('Erreur lors de la création des PDF — réessayez.')
+    }
+    setZipping(false)
+  }
+
   // Ajout / remplacement d'un justificatif directement depuis l'onglet Comptable
   const fileRef = useRef<HTMLInputElement>(null)
   const [uploadFor, setUploadFor] = useState<number | null>(null)
@@ -2606,6 +2628,11 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
         <button className="btn-primary" onClick={exportPdf} disabled={exporting || rows.length === 0} style={{ background: '#0F766E', fontSize: '0.85rem', padding: '0.4rem 0.9rem', opacity: rows.length === 0 ? 0.5 : 1 }}>
           {exporting ? 'Création du PDF…' : `📄 Exporter le PDF — ${periodTitle}`}
         </button>
+        <button className="btn-secondary" onClick={exportZip} disabled={zipping || rows.length === 0} title="Un fichier PDF par facture, nommé mois + jour + fournisseur (ex. decembre26_aswak.pdf), réunis dans un ZIP"
+          style={{ fontSize: '0.85rem', padding: '0.4rem 0.9rem', opacity: rows.length === 0 ? 0.5 : 1 }}>
+          {zipping ? 'Création des PDF…' : '🗂️ Un PDF par facture (ZIP)'}
+        </button>
+        {zipInfo && <span style={{ color: 'var(--green)', fontSize: '0.8rem' }}>✓ {zipInfo}</span>}
         {exportError && <span style={{ color: 'var(--red)', fontSize: '0.8rem' }}>{exportError}</span>}
         {uploadError && <span style={{ color: 'var(--red)', fontSize: '0.8rem' }}>{uploadError}</span>}
         <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFile} style={{ display: 'none' }} />

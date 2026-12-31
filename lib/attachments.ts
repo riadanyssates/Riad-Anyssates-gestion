@@ -64,9 +64,8 @@ export function invoiceFileName(date: string, place: string | null | undefined):
   return `${MOIS[(m || 1) - 1]}${d || ''}_${lieu}`
 }
 
-// Télécharge un justificatif en PDF sous le nom donné : une photo devient une page de PDF.
-export async function downloadAttachmentPdf(url: string | null | undefined, name: string) {
-  if (!url) return
+// Justificatif → PDF : une photo devient une page de PDF, un PDF reste tel quel.
+export async function attachmentToPdf(url: string, name: string): Promise<Blob> {
   const src = url.startsWith('data:') ? dataUrlToBlob(url) : await (await fetch(url)).blob()
   let pdf: Blob = src
   if (src.type !== 'application/pdf') {
@@ -80,14 +79,25 @@ export async function downloadAttachmentPdf(url: string | null | undefined, name
     doc.setTitle(name)
     pdf = new Blob([await doc.save() as BlobPart], { type: 'application/pdf' })
   }
-  const href = URL.createObjectURL(pdf)
+  return pdf
+}
+
+// Enregistre un fichier sur l'appareil sous le nom donné
+export function saveBlobAs(blob: Blob, filename: string) {
+  const href = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = href
-  a.download = `${name}.pdf`
+  a.download = filename
   document.body.appendChild(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(href), 60_000)
+}
+
+// Télécharge un justificatif en PDF sous le nom donné
+export async function downloadAttachmentPdf(url: string | null | undefined, name: string) {
+  if (!url) return
+  saveBlobAs(await attachmentToPdf(url, name), `${name}.pdf`)
 }
 
 // Photo (JPEG, PNG, HEIC lu par le navigateur…) → JPEG, pour l'insérer dans le PDF
