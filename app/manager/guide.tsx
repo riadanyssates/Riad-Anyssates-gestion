@@ -88,7 +88,7 @@ export default function ManagerGuide({ onClose }: { onClose: () => void }) {
         <Table head={['Colonne', "Ce qu'on peut faire"]} rows={[
           ['Date', 'Cliquer sur la date pour la changer. La saisie part dans le bon mois.'],
           ['Paiement', 'Choisir un autre mode dans la liste, y compris « Espèces · caisse » ou « Espèces · coffre ».'],
-          ['Justificatif', '« Ajouter » pour joindre la facture si elle manque, ou l’ouvrir pour la consulter.'],
+          ['Justificatif', '« Ajouter » pour joindre la facture si elle manque, ou l’ouvrir pour la consulter. ⬇️ la télécharge en PDF (une photo devient un PDF), nommée mois + jour + fournisseur : par exemple decembre26_aswak pour une facture du 26 décembre chez Aswak.'],
           ['Comptable', 'Cocher ou décocher pour l’envoi au comptable.'],
           ['Actions', '✓ pour valider, ↩ pour remettre en attente, 🗑 pour supprimer (avec confirmation).'],
         ]} />
@@ -174,6 +174,7 @@ export default function ManagerGuide({ onClose }: { onClose: () => void }) {
           <li style={li}>Le nombre de <b>justificatifs manquants</b> s&apos;affiche en rouge. Sur chaque ligne sans facture, <b>+ Ajouter</b> permet de joindre la photo ou le PDF directement. La flèche ↻ remplace une facture déjà jointe.</li>
           <li style={li}><b>✕</b> retire une ligne de la liste du comptable, sans supprimer la saisie.</li>
           <li style={li}><b>📄 Exporter le PDF</b> crée le dossier du mois, par exemple « Comptable - Octobre 2026.pdf » : une page récapitulative avec les totaux, puis toutes les factures à la suite. Le récapitulatif indique la page de chaque facture, ou « manque ».</li>
+          <li style={li}><b>🗂️ Un PDF par facture (ZIP)</b> télécharge les mêmes factures en fichiers séparés, réunis dans un ZIP : un PDF par facture, nommé mois + jour + fournisseur, par exemple « decembre26_aswak.pdf » pour une facture du 26 décembre chez Aswak (« decembre26_aswak-2.pdf » pour une deuxième le même jour). Les photos deviennent des PDF. Le bouton ⬇️ à côté d&apos;un justificatif fait la même chose pour une seule facture.</li>
         </ul>
         <p style={p}>Avant d&apos;exporter, vérifiez qu&apos;il ne reste aucun justificatif manquant pour le mois. Dans les factures de vente, le PDF exporté contient les factures clients générées par l&apos;application.</p>
         <p style={p}><b>Encaissements saisis par un employé</b> : l&apos;employé garde son écran habituel, sans facture. Son encaissement arrive directement dans Comptable › Factures de vente avec « 🧾 Compléter » : ouvrez-le pour indiquer le client, les adultes, enfants et nuits, la facture numérotée est alors créée.</p>
