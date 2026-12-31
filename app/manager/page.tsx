@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Entry, Employee, DashboardStats, FondsEntry } from '@/types'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
-import { openAttachment, fileToDataUrl } from '@/lib/attachments'
+import { openAttachment, fileToDataUrl, downloadAttachmentPdf, invoiceFileName } from '@/lib/attachments'
 import { MultiPageButton } from '../multi-page'
 import { filesToOne } from '@/lib/multipage'
 import ManagerGuide from './guide'
@@ -288,6 +288,20 @@ function DashboardTab() {
   )
 }
  
+// Bouton ⬇️ à côté d'un justificatif : le télécharge en PDF nommé mois + jour + endroit (ex. decembre26_aswak)
+function PdfDownload({ url, date, place }: { url: string; date: string; place?: string | null }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <button type="button" disabled={busy} title={`Télécharger en PDF : ${invoiceFileName(date, place)}.pdf`}
+      onClick={async () => {
+        setBusy(true)
+        try { await downloadAttachmentPdf(url, invoiceFileName(date, place)) } catch (err) { alert((err as Error).message || 'Téléchargement impossible') }
+        setBusy(false)
+      }}
+      style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8rem', padding: '0 0.2rem', opacity: busy ? 0.4 : 1 }}>⬇️</button>
+  )
+}
+
 // ─── Entries Tab ───────────────────────────────────────────────────────────────
  
 const DEPENSES_CATEGORIES = ['Client','Commission','Administratif','Nourriture','Spa','Prestataire','Banque','Salaire','Maroc Telecom','Travaux','Aménagement/Déco','Entretien','Livraison/Carrossa','Radeema','Impôts','Valérie','Divers']
@@ -1083,7 +1097,8 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
                   <td style={{ fontWeight: 600, color, whiteSpace: 'nowrap' }}>{fmt(Number(e.amount))}</td>
                   <td>
                     {e.invoice_url
-                      ? <a href={e.invoice_url as string} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url as string) }} style={{ color: 'var(--blue)', fontSize: '0.8rem', cursor: 'pointer' }}>{type === 'cash' ? '🧾 Ticket' : '📄 Facture'}</a>
+                      ? <><a href={e.invoice_url as string} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url as string) }} style={{ color: 'var(--blue)', fontSize: '0.8rem', cursor: 'pointer' }}>{type === 'cash' ? '🧾 Ticket' : '📄 Facture'}</a>
+                      <PdfDownload url={e.invoice_url as string} date={e.date} place={e.supplier || e.category} /></>
                       : <button onClick={() => { setPendingUploadEntry(e.id); rowFileRef.current?.click() }} disabled={uploadingEntryId === e.id} style={{ background: 'none', border: '1px dashed #aaa', borderRadius: '0.3rem', color: '#888', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.4rem' }}>{uploadingEntryId === e.id ? '⬆️…' : '📎 Ajouter'}</button>
                     }
                   </td>
@@ -1587,7 +1602,8 @@ function FondsTab() {
                     <td style={{ fontWeight: 600, color: 'var(--green)', whiteSpace: 'nowrap' }}>{r.signed > 0 ? fmt(r.signed) : ''}</td>
                     <td style={{ fontWeight: 600, color: 'var(--red)', whiteSpace: 'nowrap' }}>{r.signed < 0 ? fmt(-r.signed) : ''}</td>
                     <td style={{ fontWeight: 700, color: '#4338CA', whiteSpace: 'nowrap' }}>{fmt(r.solde)}</td>
-                    <td>{r.invoice ? <a href={r.invoice} onClick={ev => { ev.preventDefault(); openAttachment(r.invoice) }} style={{ color: 'var(--blue)', fontSize: '0.8rem', cursor: 'pointer' }}>📄 Voir</a> : <span style={{ color: '#bbb', fontSize: '0.8rem' }}>—</span>}</td>
+                    <td>{r.invoice ? <a href={r.invoice} onClick={ev => { ev.preventDefault(); openAttachment(r.invoice) }} style={{ color: 'var(--blue)', fontSize: '0.8rem', cursor: 'pointer' }}>📄 Voir</a> : <span style={{ color: '#bbb', fontSize: '0.8rem' }}>—</span>}
+                      {r.invoice && <PdfDownload url={r.invoice} date={r.date} place={r.entry?.supplier || r.category} />}</td>
                     <td style={{ whiteSpace: 'nowrap' }}><div style={{ display: 'flex', gap: '0.3rem' }}>
                       {canEditAll && (r.entry || r.fonds) && (
                         <button onClick={() => r.entry ? setEditEntry(r.entry) : setEditFonds(r.fonds!)} title={r.transferId ? 'Modifier le transfert (des deux côtés)' : 'Modifier la ligne'} style={{ background: 'white', color: '#444', border: '1px solid #ddd', borderRadius: '0.4rem', padding: '0.3rem 0.5rem', cursor: 'pointer', fontSize: '0.8rem' }}>✏️</button>
@@ -2374,7 +2390,7 @@ function CoffreTab() {
                     <td style={{ fontWeight: 600, color: '#B8860B' }}>{!isEur ? fmt(e.soldeDhs) : '—'}</td>
                     <td style={{ textAlign: 'center' }}>
                       {hasInvoice
-                        ? <a href={e.invoice_url!} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url) }} style={{ color: 'var(--green)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}>AF</a>
+                        ? <><a href={e.invoice_url!} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url) }} style={{ color: 'var(--green)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}>AF</a><PdfDownload url={e.invoice_url!} date={e.date} place={e.category} /></>
                         : e.source === 'entry' ? <span style={{ color: '#9CA3AF', fontWeight: 700, fontSize: '0.8rem' }}>SF</span>
                         : <button onClick={() => { setPendingUploadEntry(e.id); rowFileRef.current?.click() }} disabled={uploadingEntryId === e.id} style={{ background: 'none', border: 'none', color: '#9CA3AF', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>{uploadingEntryId === e.id ? '⬆️…' : 'SF 📎'}</button>
                       }
@@ -2653,6 +2669,7 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
                       ) : e.invoice_url ? (
                         <>
                           <a href={e.invoice_url as string} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url as string) }} style={{ color: 'var(--blue)', fontSize: '0.8rem', cursor: 'pointer' }}>📄 Voir</a>
+                          <PdfDownload url={e.invoice_url as string} date={e.date} place={e.supplier || e.category} />
                           <button onClick={() => pickFile(e.id)} title="Remplacer le justificatif" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.75rem', color: '#999', marginLeft: '0.35rem', padding: 0 }}>↻</button>
                         </>
                       ) : (

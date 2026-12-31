@@ -52,3 +52,62 @@ export function fileToDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file)
   })
 }
+
+// Nom d'un justificatif téléchargé : mois + jour + endroit, ex. « decembre26_aswak » (facture du 26 décembre chez Aswak).
+// Sans accents : certains navigateurs ignorent un nom de fichier accentué.
+const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre']
+export function invoiceFileName(date: string, place: string | null | undefined): string {
+  const [, m, d] = date.split('-').map(Number)
+  const lieu = (place || 'facture')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'facture'
+  return `${MOIS[(m || 1) - 1]}${d || ''}_${lieu}`
+}
+
+// Télécharge un justificatif en PDF sous le nom donné : une photo devient une page de PDF.
+export async function downloadAttachmentPdf(url: string | null | undefined, name: string) {
+  if (!url) return
+  const src = url.startsWith('data:') ? dataUrlToBlob(url) : await (await fetch(url)).blob()
+  let pdf: Blob = src
+  if (src.type !== 'application/pdf') {
+    const { PDFDocument } = await import('pdf-lib')
+    const doc = await PDFDocument.create()
+    const bytes = new Uint8Array(await (await toJpeg(src)).arrayBuffer())
+    const img = await doc.embedJpg(bytes)
+    const [pw, ph] = img.width > img.height ? [841.89, 595.28] : [595.28, 841.89]
+    const s = Math.min((pw - 36) / img.width, (ph - 36) / img.height)
+    doc.addPage([pw, ph]).drawImage(img, { x: (pw - img.width * s) / 2, y: (ph - img.height * s) / 2, width: img.width * s, height: img.height * s })
+    doc.setTitle(name)
+    pdf = new Blob([await doc.save() as BlobPart], { type: 'application/pdf' })
+  }
+  const href = URL.createObjectURL(pdf)
+  const a = document.createElement('a')
+  a.href = href
+  a.download = `${name}.pdf`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(href), 60_000)
+}
+
+// Photo (JPEG, PNG, HEIC lu par le navigateur…) → JPEG, pour l'insérer dans le PDF
+async function toJpeg(blob: Blob): Promise<Blob> {
+  if (blob.type === 'image/jpeg') return blob
+  const url = URL.createObjectURL(blob)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image()
+      i.onload = () => resolve(i)
+      i.onerror = () => reject(new Error('Photo illisible'))
+      i.src = url
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0)
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('Conversion impossible')), 'image/jpeg', 0.85))
+  } finally { URL.revokeObjectURL(url) }
+}

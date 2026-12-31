@@ -88,7 +88,7 @@ export default function ManagerGuide({ onClose }: { onClose: () => void }) {
         <Table head={['Colonne', "Ce qu'on peut faire"]} rows={[
           ['Date', 'Cliquer sur la date pour la changer. La saisie part dans le bon mois.'],
           ['Paiement', 'Choisir un autre mode dans la liste, y compris « Espèces · caisse » ou « Espèces · coffre ».'],
-          ['Justificatif', '« Ajouter » pour joindre la facture si elle manque, ou l’ouvrir pour la consulter.'],
+          ['Justificatif', '« Ajouter » pour joindre la facture si elle manque, ou l’ouvrir pour la consulter. ⬇️ la télécharge en PDF (une photo devient un PDF), nommée mois + jour + fournisseur : par exemple decembre26_aswak pour une facture du 26 décembre chez Aswak.'],
           ['Comptable', 'Cocher ou décocher pour l’envoi au comptable.'],
           ['Actions', '✓ pour valider, ↩ pour remettre en attente, 🗑 pour supprimer (avec confirmation).'],
         ]} />
