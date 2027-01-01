@@ -245,6 +245,7 @@ function DepenseForm({ token }: { token: string }) {
     e.preventDefault()
     setError(''); setSuccess('')
  
+    if (receipt === 'bon' && !invoiceFile) { setError('Photographiez le bon : la photo est obligatoire.'); return }
     if (!invoiceFile && !receipt && payment !== 'Espèces') { setError('La facture est obligatoire : joignez-la, ou indiquez « Sans facture » ou « Bon ».'); return }
     if (splitMode && !splitValid) { setError(`La somme des lignes (${fmt(splitTotal)}) doit égaler le total du ticket (${amount}).`); return }
  
@@ -338,7 +339,7 @@ function DepenseForm({ token }: { token: string }) {
               </div>
             )}
             {invoiceFile && !extracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={invoiceFile} onFile={processInvoiceFile} /></div>}
-            {(!invoiceFile || receipt === 'bon') && <ReceiptChoice value={receipt} onChange={setReceipt} />}
+            {(!invoiceFile || receipt === 'bon') && <ReceiptChoice value={receipt} onChange={setReceipt} hasFile={!!invoiceFile} />}
           </div>
           <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFile} style={{ display: 'none' }} />
         </div>
@@ -576,6 +577,7 @@ function EncaissementForm({ token }: { token: string }) {
       ? parseFloat(transactionAmount) * 0.97
       : parseFloat(amount)
     if (!finalAmount || isNaN(finalAmount)) { setError('Veuillez saisir un montant.'); return }
+    if (receipt === 'bon' && !ticketFile) { setError('Photographiez le bon : la photo est obligatoire.'); return }
     if (!ticketFile && !receipt && payment !== 'Espèces') { setError('Le ticket est obligatoire : joignez-le, ou indiquez « Sans facture » ou « Bon ».'); return }
  
     let invoice_url: string | undefined
@@ -652,7 +654,7 @@ function EncaissementForm({ token }: { token: string }) {
               </div>
             )}
             {ticketFile && !extracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={ticketFile} onFile={processTicketFile} /></div>}
-            {(!ticketFile || receipt === 'bon') && <ReceiptChoice value={receipt} onChange={setReceipt} color="var(--green)" />}
+            {(!ticketFile || receipt === 'bon') && <ReceiptChoice value={receipt} onChange={setReceipt} color="var(--green)" hasFile={!!ticketFile} />}
           </div>
           <input ref={ticketRef} type="file" accept="image/*,application/pdf" multiple onChange={handleTicket} style={{ display: 'none' }} />
         </div>

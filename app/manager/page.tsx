@@ -370,6 +370,8 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
   const fDropZoneRef = useRef<HTMLDivElement>(null)
   const processFileRef = useRef<(f: File) => void>((_f: File) => {})
   const [pendingUploadEntry, setPendingUploadEntry] = useState<number | null>(null)
+  // « Bon » choisi sur une ligne sans justificatif : la photo du bon est demandée avant de l'enregistrer
+  const [pendingAsBon, setPendingAsBon] = useState(false)
  
   const categories = type === 'cb' ? DEPENSES_CATEGORIES : ENCAISSEMENTS_CATEGORIES
  
@@ -599,10 +601,12 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
     try {
       const url = await fileToBase64(await filesToOne(files))
       await fetch(`/api/entries/${pendingUploadEntry}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ invoice_url: url }) })
+      if (pendingAsBon) await fetch(`/api/entries/${pendingUploadEntry}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt: 'bon' }) })
       fetchEntries(true)
     } catch { /* ignore */ }
     setUploadingEntryId(null)
     setPendingUploadEntry(null)
+    setPendingAsBon(false)
     if (rowFileRef.current) rowFileRef.current.value = ''
   }
  
@@ -613,6 +617,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
     setFormSuccess('')
     // Côté administrateurs, le justificatif est facultatif : il peut être ajouté plus tard
     // (colonne Justificatif ou onglet Comptable).
+    if (fReceipt === 'bon' && !fFile) { setFormError('Photographiez le bon : la photo est obligatoire.'); setSubmitting(false); return }
     let invoice_url: string | undefined
     if (fFile) {
       setFUploading(true)
@@ -943,7 +948,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
                   </div>
                 )}
                 {fFile && !fExtracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={fFile} onFile={processFile} /></div>}
-                {(!fFile || fReceipt === 'bon') && <ReceiptChoice value={fReceipt} onChange={setFReceipt} color={color} />}
+                {(!fFile || fReceipt === 'bon') && <ReceiptChoice value={fReceipt} onChange={setFReceipt} color={color} hasFile={!!fFile} />}
               </div>
               )}
               <input ref={fFileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFileSelect} style={{ display: 'none' }} />
@@ -1115,8 +1120,14 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
                       <PdfDownload url={e.invoice_url as string} date={e.date} place={e.supplier || e.category} /></>
                       : <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
                           <ReceiptBadge value={e.receipt} />
-                          <button onClick={() => { setPendingUploadEntry(e.id); rowFileRef.current?.click() }} disabled={uploadingEntryId === e.id} style={{ background: 'none', border: '1px dashed #aaa', borderRadius: '0.3rem', color: '#888', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.4rem' }}>{uploadingEntryId === e.id ? '⬆️…' : '📎 Ajouter'}</button>
-                          <select value={e.receipt || ''} onChange={ev => changeReceipt(e, (ev.target.value || null) as Receipt)} title="Pas de ticket : sans facture ou bon"
+                          <button onClick={() => { setPendingUploadEntry(e.id); rowFileRef.current?.click() }} disabled={uploadingEntryId === e.id} style={{ background: 'none', border: '1px dashed #aaa', borderRadius: '0.3rem', color: '#888', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.4rem' }}>{uploadingEntryId === e.id ? '⬆️…' : e.receipt === 'bon' ? '📷 Photo du bon' : '📎 Ajouter'}</button>
+                          <select value={e.receipt || ''} title="Pas de ticket : sans facture ou bon (le bon doit être photographié)"
+                            onChange={ev => {
+                              const v = (ev.target.value || null) as Receipt
+                              // Un bon se photographie : on ouvre l'appareil photo, le bon est enregistré avec sa photo
+                              if (v === 'bon') { setPendingAsBon(true); setPendingUploadEntry(e.id); rowFileRef.current?.click(); ev.target.value = e.receipt || ''; return }
+                              changeReceipt(e, v)
+                            }}
                             style={{ fontSize: '0.72rem', border: '1px solid #ddd', borderRadius: '0.3rem', padding: '0.1rem', color: '#666', background: 'white', maxWidth: '6.5rem' }}>
                             <option value="">Pas de ticket ?</option>
                             <option value="sans_facture">Sans facture</option>
@@ -2607,8 +2618,8 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
     setUploadingId(null); setUploadFor(null)
   }
 
-  // « Sans facture » ou « Bon » indiqués : pas comptés comme manquants
-  const missingCount = rows.filter(e => !e.invoice_url && !invoiceByEntry[e.id] && !e.receipt).length
+  // « Sans facture » : pas compté comme manquant (un bon, lui, doit être photographié)
+  const missingCount = rows.filter(e => !e.invoice_url && !invoiceByEntry[e.id] && e.receipt !== 'sans_facture').length
   // Ventes sans facture (ex : encaissements saisis par un employé) : facture à compléter ici
   const toComplete = type === 'cash' ? rows.filter(e => !invoiceByEntry[e.id]) : []
   const [onlyToComplete, setOnlyToComplete] = useState(false)
@@ -2725,11 +2736,11 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
                           <PdfDownload url={e.invoice_url as string} date={e.date} place={e.supplier || e.category} />
                           <button onClick={() => pickFile(e.id)} title="Remplacer le justificatif" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.75rem', color: '#999', marginLeft: '0.35rem', padding: 0 }}>↻</button>
                         </>
-                      ) : e.receipt ? (
+                      ) : e.receipt === 'sans_facture' ? (
                         <><ReceiptBadge value={e.receipt} />
                         <button onClick={() => pickFile(e.id)} title="Joindre quand même un justificatif (photo ou PDF)" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.75rem', color: '#999', marginLeft: '0.3rem' }}>📎</button></>
                       ) : (
-                        <button onClick={() => pickFile(e.id)} title="Ajouter la facture (photo ou PDF)" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', color: 'var(--red)', borderRadius: '0.3rem', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600, padding: '0.2rem 0.5rem' }}>+ Ajouter</button>
+                        <button onClick={() => pickFile(e.id)} title="Ajouter la facture (photo ou PDF)" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', color: 'var(--red)', borderRadius: '0.3rem', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600, padding: '0.2rem 0.5rem' }}>{e.receipt === 'bon' ? '📷 Photo du bon' : '+ Ajouter'}</button>
                       )}
                     </td>
                     <td style={{ textAlign: 'center' }}>
