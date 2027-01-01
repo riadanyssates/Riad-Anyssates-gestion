@@ -88,7 +88,7 @@ export default function ManagerGuide({ onClose }: { onClose: () => void }) {
         <Table head={['Colonne', "Ce qu'on peut faire"]} rows={[
           ['Date', 'Cliquer sur la date pour la changer. La saisie part dans le bon mois.'],
           ['Paiement', 'Choisir un autre mode dans la liste, y compris « Espèces · caisse » ou « Espèces · coffre ».'],
-          ['Justificatif', '« Ajouter » pour joindre la facture si elle manque, ou l’ouvrir pour la consulter. ⬇️ la télécharge en PDF (une photo devient un PDF), nommée mois + jour + fournisseur : par exemple decembre26_aswak pour une facture du 26 décembre chez Aswak.'],
+          ['Justificatif', '« Ajouter » pour joindre la facture si elle manque, ou l’ouvrir pour la consulter. Pas de ticket ? Le menu « Pas de ticket ? » indique 🚫 Sans facture ou 📝 Bon (un bon à la place de la facture) ; dans le formulaire d’ajout, les mêmes boutons sont sous la zone photo. ⬇️ la télécharge en PDF (une photo devient un PDF), nommée mois + jour + fournisseur : par exemple decembre26_aswak pour une facture du 26 décembre chez Aswak.'],
           ['Comptable', 'Cocher ou décocher pour l’envoi au comptable.'],
           ['Actions', '✓ pour valider, ↩ pour remettre en attente, 🗑 pour supprimer (avec confirmation).'],
         ]} />
@@ -171,7 +171,7 @@ export default function ManagerGuide({ onClose }: { onClose: () => void }) {
         <p style={p}>L&apos;onglet Comptable liste, mois par mois, toutes les saisies cochées « Facture à envoyer au comptable », en quatre rubriques : <b>Factures d&apos;achat</b> (dépenses), <b>Factures de vente</b> (encaissements), <b>TS et TPT</b> (taxe de séjour et taxe de promotion touristique) et <b>Relevés bancaires</b>.</p>
         <ul style={list}>
           <li style={li}>Choisissez le mois avec les flèches, ou cochez « Tous les mois ».</li>
-          <li style={li}>Le nombre de <b>justificatifs manquants</b> s&apos;affiche en rouge. Sur chaque ligne sans facture, <b>+ Ajouter</b> permet de joindre la photo ou le PDF directement. La flèche ↻ remplace une facture déjà jointe.</li>
+          <li style={li}>Le nombre de <b>justificatifs manquants</b> s&apos;affiche en rouge. Les opérations marquées <b>🚫 Sans facture</b> ou <b>📝 Bon</b> n&apos;y sont pas comptées : la mention est affichée sur la ligne, et dans le récapitulatif du PDF (« sans fact. » ou « bon » au lieu de « manque »). Sur chaque autre ligne sans facture, <b>+ Ajouter</b> permet de joindre la photo ou le PDF directement. La flèche ↻ remplace une facture déjà jointe.</li>
           <li style={li}><b>✕</b> retire une ligne de la liste du comptable, sans supprimer la saisie.</li>
           <li style={li}><b>📄 Exporter le PDF</b> crée le dossier du mois, par exemple « Comptable - Octobre 2026.pdf » : une page récapitulative avec les totaux, puis toutes les factures à la suite. Le récapitulatif indique la page de chaque facture, ou « manque ».</li>
           <li style={li}><b>🗂️ Un PDF par facture (ZIP)</b> télécharge les mêmes factures en fichiers séparés, réunis dans un ZIP : un PDF par facture, nommé mois + jour + fournisseur, par exemple « decembre26_aswak.pdf » pour une facture du 26 décembre chez Aswak (« decembre26_aswak-2.pdf » pour une deuxième le même jour). Les photos deviennent des PDF. Le bouton ⬇️ à côté d&apos;un justificatif fait la même chose pour une seule facture.</li>

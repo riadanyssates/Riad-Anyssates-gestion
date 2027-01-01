@@ -23,6 +23,7 @@ export interface Entry {
   reference?: string
   cash_location?: 'fonds' | 'coffre' | null
   to_accountant?: boolean | number
+  receipt?: 'sans_facture' | 'bon' | null // pas de ticket : sans facture, ou un bon
   created_at: string
 }
  

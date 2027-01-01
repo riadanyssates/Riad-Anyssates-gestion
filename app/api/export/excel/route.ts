@@ -610,12 +610,16 @@ export async function GET() {
       soldeDhsC.font = { name: 'Arial', size: 9, bold: true, color: { argb: C_GOLD_BG } }
       soldeDhsC.alignment = { horizontal: 'right' }
  
-      // AF/SF — justificatif joint (Avec Facture) ou non (Sans Facture)
+      // AF/SF — justificatif joint (Avec Facture) ou non (Sans Facture) ; BON — un bon à la place de la facture
       const fc = row.getCell(9)
       const hasInvoice = !!(e.invoice_url as string)
+      const isBon = e.receipt === 'bon'
       if (hasInvoice) {
-        fc.value = { text: 'AF', hyperlink: e.invoice_url as string }
+        fc.value = { text: isBon ? 'BON' : 'AF', hyperlink: e.invoice_url as string }
         fc.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF2D6A4F' }, underline: true }
+      } else if (isBon) {
+        fc.value = 'BON'
+        fc.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF92400E' } }
       } else {
         fc.value = 'SF'
         fc.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF9CA3AF' } }

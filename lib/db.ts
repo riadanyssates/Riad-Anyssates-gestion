@@ -351,6 +351,8 @@ export async function initDb() {
     `ALTER TABLE entries ADD COLUMN cash_location TEXT`,
     // Facture à envoyer au comptable
     `ALTER TABLE entries ADD COLUMN to_accountant INTEGER DEFAULT 0`,
+    // Pas de ticket : 'sans_facture' (aucun justificatif) ou 'bon' (un bon à la place de la facture)
+    `ALTER TABLE entries ADD COLUMN receipt TEXT`,
     // Employé ayant accès à l'interface manager via son lien personnel
     `ALTER TABLE employees ADD COLUMN is_manager INTEGER DEFAULT 0`,
     // Transferts coffre ↔ fond de caisse : relie les deux mouvements d'un même transfert
