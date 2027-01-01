@@ -99,6 +99,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Champs manquants' }, { status: 400 })
     }
  
+    // Un bon doit être photographié
+    if (receipt === 'bon' && !invoice_url) return NextResponse.json({ error: 'Photographiez le bon : la photo est obligatoire.' }, { status: 400 })
+
     // Saisie d'un administrateur (session manager) : déjà validée, rien à valider ensuite.
     // Saisie d'un employé (token) : reste « En attente » jusqu'à validation.
     // Encaissement saisi par un employé : il part dans Comptable › Factures de vente,

@@ -53,6 +53,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       // pas de ticket : 'sans_facture' ou 'bon' ; un justificatif ajouté remplace « sans facture »
       let receipt = e.receipt === undefined ? cur.receipt : (['sans_facture', 'bon'].includes(e.receipt) ? e.receipt : null)
       if (invoiceUrl && receipt === 'sans_facture') receipt = null
+      if (receipt === 'bon' && !invoiceUrl) return NextResponse.json({ error: 'Photographiez le bon : la photo est obligatoire.' }, { status: 400 })
       const result = await sql`UPDATE entries SET date = ${date}, employee_name = ${employee}, category = ${category}, supplier = ${supplier},
         payment = ${payment}, cash_location = ${loc}, reference = ${reference}, description = ${description}, currency = ${currency},
         amount = ${amount}, amount_ht = ${amountHt}, tva_rate = ${tvaRate}, to_accountant = ${toAcc}, invoice_url = ${invoiceUrl}, receipt = ${receipt},
@@ -78,6 +79,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (body.receipt !== undefined) {
       await ensureDb()
       const receipt = ['sans_facture', 'bon'].includes(body.receipt) ? body.receipt : null
+      if (receipt === 'bon') {
+        const cur = await sql`SELECT invoice_url FROM entries WHERE id = ${id}`
+        if (!cur[0]?.invoice_url) return NextResponse.json({ error: 'Photographiez le bon : la photo est obligatoire.' }, { status: 400 })
+      }
       const result = await sql`UPDATE entries SET receipt = ${receipt} WHERE id = ${id} RETURNING *`
       if (!result[0]) return NextResponse.json({ error: 'Entrée introuvable' }, { status: 404 })
       return NextResponse.json(result[0])

@@ -136,12 +136,12 @@ export async function buildAccountantPdf(entries: Entry[], title: string, invoic
     const vals = [
       String(i + 1), fmtDate(e.date), e.type === 'cb' ? 'Dépense' : 'Encaiss.', e.supplier || '-', e.category,
       e.payment || '-', invoices[e.id]?.number || e.reference || '-', `${fmtAmount(Number(e.amount))} ${e.currency || 'MAD'}`,
-      // pas de ticket indiqué : « sans fact. » ou « bon », sinon « manque »
-      p === null ? (e.receipt === 'sans_facture' ? 'sans fact.' : e.receipt === 'bon' ? 'bon' : 'manque') : `p. ${summaryPages + p + 1}`,
+      // « sans fact. » indiqué, sinon « manque » (un bon doit être photographié)
+      p === null ? (e.receipt === 'sans_facture' ? 'sans fact.' : 'manque') : `p. ${summaryPages + p + 1}`,
     ]
     let x = MARGIN
     vals.forEach((v, k) => {
-      const missing = k === vals.length - 1 && p === null && !e.receipt
+      const missing = k === vals.length - 1 && p === null && e.receipt !== 'sans_facture'
       page.drawText(fit(v, cols[k].w), { x, y, size: 7.5, font: missing ? bold : font, color: missing ? rgb(0.75, 0.2, 0.2) : rgb(0.1, 0.1, 0.1) })
       x += cols[k].w
     })

@@ -68,7 +68,7 @@ export default function EmployeeGuide({ onClose }: { onClose: () => void }) {
           <li style={li}>Touchez <b>Soumettre</b>. Le message vert confirme l&apos;enregistrement.</li>
         </ol>
         <p style={p}>La facture est <b>obligatoire</b> pour un paiement par CB. Elle est facultative pour les espèces, mais toujours préférable.</p>
-        <p style={note}><b>Pas de ticket ?</b> Sous la zone photo, touchez <b>🚫 Sans facture</b> si vous n&apos;avez aucun justificatif, ou <b>📝 Bon</b> si vous avez un bon à la place de la facture (vous pouvez alors photographier le bon). La saisie s&apos;enregistre sans photo, et la mention apparaît dans votre historique.</p>
+        <p style={note}><b>Pas de ticket ?</b> Sous la zone photo, touchez <b>🚫 Sans facture</b> si vous n&apos;avez aucun justificatif, ou <b>📝 Bon</b> si vous avez un bon à la place de la facture : le bon doit alors être <b>photographié</b> (c&apos;est obligatoire). Avec « Sans facture », la saisie s&apos;enregistre sans photo. La mention apparaît dans votre historique.</p>
         <p style={note}><b>Payer en espèces</b> : la dépense est automatiquement retirée du fond de caisse. Il ne faut donc pas faire de sortie de caisse en plus.</p>
         <p style={note}><b>Un ticket avec plusieurs types d&apos;achats</b> (supermarché : nourriture et produits d&apos;entretien, par exemple) : cochez <b>✂️ Ventiler ce ticket en plusieurs catégories</b> et répartissez le total, une ligne par catégorie. Le ticket reste <b>une seule dépense</b> dans les comptes, au montant total. Pour les tickets de supermarché, l&apos;application propose souvent la répartition elle-même.</p>
 
