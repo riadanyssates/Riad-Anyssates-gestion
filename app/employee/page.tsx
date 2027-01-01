@@ -6,6 +6,7 @@ import type { Entry, FondsEntry } from '@/types'
 import { Suspense } from 'react'
 import { openAttachment } from '@/lib/attachments'
 import { MultiPageButton } from '../multi-page'
+import { ReceiptChoice, ReceiptBadge, type Receipt } from '../receipt'
 import { filesToOne } from '@/lib/multipage'
 import EmployeeGuide from './guide'
 import { DateRangeFilter, EMPTY_RANGE, inRange, type DateRange } from '../manager/date-range'
@@ -110,6 +111,7 @@ function DepenseForm({ token }: { token: string }) {
   const [supplier, setSupplier] = useState('')
   const [payment, setPayment] = useState(PAYMENT_MODES[0])
   const [description, setDescription] = useState('')
+  const [receipt, setReceipt] = useState<Receipt>(null)
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null)
   const [invoicePreview, setInvoicePreview] = useState<string | null>(null)
   const [amountHT, setAmountHT] = useState('')
@@ -243,7 +245,7 @@ function DepenseForm({ token }: { token: string }) {
     e.preventDefault()
     setError(''); setSuccess('')
  
-    if (!invoiceFile && payment !== 'Espèces') { setError('La facture est obligatoire.'); return }
+    if (!invoiceFile && !receipt && payment !== 'Espèces') { setError('La facture est obligatoire : joignez-la, ou indiquez « Sans facture » ou « Bon ».'); return }
     if (splitMode && !splitValid) { setError(`La somme des lignes (${fmt(splitTotal)}) doit égaler le total du ticket (${amount}).`); return }
  
     let invoice_url: string | undefined
@@ -265,11 +267,11 @@ function DepenseForm({ token }: { token: string }) {
         const r = await fetch('/api/entries', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'cb', date, amount: parseFloat(amount), currency, supplier, payment, description, invoice_url, token, amount_ht: amountHT ? parseFloat(amountHT) : null, tva_rate: tvaRate ? parseFloat(tvaRate) : null, splits: splitLines.map(l => ({ category: l.category, amount: parseFloat(l.amount) })) }),
+          body: JSON.stringify({ type: 'cb', date, amount: parseFloat(amount), currency, supplier, payment, description, invoice_url, receipt: invoice_url && receipt === 'sans_facture' ? null : receipt, token, amount_ht: amountHT ? parseFloat(amountHT) : null, tva_rate: tvaRate ? parseFloat(tvaRate) : null, splits: splitLines.map(l => ({ category: l.category, amount: parseFloat(l.amount) })) }),
         })
         if (r.ok) {
           setSuccess('Ticket ventilé enregistré en une seule dépense ✓')
-          setAmount(''); setAmountHT(''); setTvaRate(''); setSupplier(''); setDescription(''); setInvoiceFile(null); setInvoicePreview(null)
+          setAmount(''); setAmountHT(''); setTvaRate(''); setSupplier(''); setDescription(''); setInvoiceFile(null); setInvoicePreview(null); setReceipt(null)
           setCategory(DEPENSES_CATEGORIES[0]); setPayment(PAYMENT_MODES[0]); setCurrency('MAD')
           setDate(new Date().toISOString().split('T')[0]); setSplitMode(false)
           setSplitLines([{ id: 1, category: DEPENSES_CATEGORIES[0], amount: '' }, { id: 2, category: DEPENSES_CATEGORIES[1], amount: '' }])
@@ -279,11 +281,11 @@ function DepenseForm({ token }: { token: string }) {
         const r = await fetch('/api/entries', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'cb', date, amount: parseFloat(amount), currency, category, supplier, payment, description, invoice_url, token, amount_ht: amountHT ? parseFloat(amountHT) : null, tva_rate: tvaRate ? parseFloat(tvaRate) : null }),
+          body: JSON.stringify({ type: 'cb', date, amount: parseFloat(amount), currency, category, supplier, payment, description, invoice_url, receipt: invoice_url && receipt === 'sans_facture' ? null : receipt, token, amount_ht: amountHT ? parseFloat(amountHT) : null, tva_rate: tvaRate ? parseFloat(tvaRate) : null }),
         })
         if (r.ok) {
           setSuccess('Dépense enregistrée avec succès !')
-          setAmount(''); setAmountHT(''); setTvaRate(''); setSupplier(''); setDescription(''); setInvoiceFile(null); setInvoicePreview(null)
+          setAmount(''); setAmountHT(''); setTvaRate(''); setSupplier(''); setDescription(''); setInvoiceFile(null); setInvoicePreview(null); setReceipt(null)
           setCategory(DEPENSES_CATEGORIES[0]); setPayment(PAYMENT_MODES[0]); setCurrency('MAD')
           setDate(new Date().toISOString().split('T')[0])
           if (fileRef.current) fileRef.current.value = ''
@@ -336,6 +338,7 @@ function DepenseForm({ token }: { token: string }) {
               </div>
             )}
             {invoiceFile && !extracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={invoiceFile} onFile={processInvoiceFile} /></div>}
+            {(!invoiceFile || receipt === 'bon') && <ReceiptChoice value={receipt} onChange={setReceipt} />}
           </div>
           <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFile} style={{ display: 'none' }} />
         </div>
@@ -459,6 +462,7 @@ function EncaissementForm({ token }: { token: string }) {
   const [category, setCategory] = useState(ENCAISSEMENTS_CATEGORIES[0])
   const [payment, setPayment] = useState(PAYMENT_MODES[0])
   const [description, setDescription] = useState('')
+  const [receipt, setReceipt] = useState<Receipt>(null)
   const [ticketFile, setTicketFile] = useState<File | null>(null)
   const [ticketPreview, setTicketPreview] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -572,7 +576,7 @@ function EncaissementForm({ token }: { token: string }) {
       ? parseFloat(transactionAmount) * 0.97
       : parseFloat(amount)
     if (!finalAmount || isNaN(finalAmount)) { setError('Veuillez saisir un montant.'); return }
-    if (!ticketFile && payment !== 'Espèces') { setError('Le ticket est obligatoire.'); return }
+    if (!ticketFile && !receipt && payment !== 'Espèces') { setError('Le ticket est obligatoire : joignez-le, ou indiquez « Sans facture » ou « Bon ».'); return }
  
     let invoice_url: string | undefined
     if (ticketFile) {
@@ -591,14 +595,14 @@ function EncaissementForm({ token }: { token: string }) {
       const r = await fetch('/api/entries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'cash', date, amount: finalAmount, currency, category, payment, description, invoice_url, token, supplier: clientName || null, ...extraFields }),
+        body: JSON.stringify({ type: 'cash', date, amount: finalAmount, currency, category, payment, description, invoice_url, receipt: invoice_url && receipt === 'sans_facture' ? null : receipt, token, supplier: clientName || null, ...extraFields }),
       })
       if (r.ok) {
         setSuccess('Encaissement enregistré !')
         setAmount(''); setTransactionAmount(''); setDescription('')
         setClientName('')
         setCategory(ENCAISSEMENTS_CATEGORIES[0]); setPayment('CB'); setCurrency('MAD')
-        setDate(new Date().toISOString().split('T')[0]); setTicketFile(null); setTicketPreview(null)
+        setDate(new Date().toISOString().split('T')[0]); setTicketFile(null); setTicketPreview(null); setReceipt(null)
         if (ticketRef.current) ticketRef.current.value = ''
       } else { const d = await r.json(); setError(d.error || 'Erreur.') }
     } catch { setError('Erreur de connexion.') }
@@ -648,6 +652,7 @@ function EncaissementForm({ token }: { token: string }) {
               </div>
             )}
             {ticketFile && !extracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={ticketFile} onFile={processTicketFile} /></div>}
+            {(!ticketFile || receipt === 'bon') && <ReceiptChoice value={receipt} onChange={setReceipt} color="var(--green)" />}
           </div>
           <input ref={ticketRef} type="file" accept="image/*,application/pdf" multiple onChange={handleTicket} style={{ display: 'none' }} />
         </div>
@@ -902,7 +907,8 @@ function EmployeeHistory({ token }: { token: string }) {
                     {e.supplier && <div style={{ fontSize: '0.8rem', color: '#888' }}>{e.supplier}</div>}
                     {e.payment && <div style={{ fontSize: '0.8rem', color: '#888' }}>{e.payment}</div>}
                     {e.description && <div style={{ fontSize: '0.8rem', color: '#888', marginTop: '0.15rem' }}>{e.description}</div>}
-                    {e.invoice_url && <a href={e.invoice_url as string} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url as string) }} style={{ fontSize: '0.78rem', color: 'var(--blue)', display: 'inline-block', marginTop: '0.2rem', cursor: 'pointer' }}>📄 Voir facture</a>}
+                    {e.invoice_url && <a href={e.invoice_url as string} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url as string) }} style={{ fontSize: '0.78rem', color: 'var(--blue)', display: 'inline-block', marginTop: '0.2rem', cursor: 'pointer' }}>{e.receipt === 'bon' ? '📝 Voir le bon' : '📄 Voir facture'}</a>}
+                    {!e.invoice_url && e.receipt && <div style={{ marginTop: '0.2rem' }}><ReceiptBadge value={e.receipt} /></div>}
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: '1rem' }}>
                     <div style={{ fontWeight: 700, fontSize: '1.05rem', color: e.type === 'cb' ? 'var(--terracotta)' : 'var(--green)' }}>{fmt(Number(e.amount))} <span style={{ fontSize: '0.8rem' }}>{(e.currency as string) || 'MAD'}</span></div>

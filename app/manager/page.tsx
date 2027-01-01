@@ -11,6 +11,7 @@ import ManagerGuide from './guide'
 import NotificationBell from './notifications'
 import { StatementsPanel, StatementsMonthPanel, STATEMENT_LABELS, type StatementSource } from './statements'
 import PayablesTab from './payables'
+import { ReceiptChoice, ReceiptBadge, type Receipt } from '../receipt'
 import { DateRangeFilter, EMPTY_RANGE, inRange, rangeActive, rangeLabel, type DateRange } from './date-range'
 import { InvoiceModal, InvoiceEditor, TaxeSejourPanel, TvaRatesCard, useInvoices, downloadInvoice, emptyDraft, previewDraft, draftBody, type InvoiceDraft } from './invoices'
  
@@ -342,6 +343,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
   const [fEmployee, setFEmployee] = useState('')
   const [fCashLocation, setFCashLocation] = useState<'fonds' | 'coffre'>('fonds')
   const [fToAccountant, setFToAccountant] = useState(false)
+  const [fReceipt, setFReceipt] = useState<Receipt>(null)
   const [fFile, setFFile] = useState<File | null>(null)
   const [fFilePreview, setFFilePreview] = useState<string | null>(null)
   const [fUploading, setFUploading] = useState(false)
@@ -448,6 +450,17 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
     if (!r || !r.ok) {
       setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, description: entry.description } : e))
       setFormError('Impossible de modifier la description — réessayez.')
+      setTimeout(() => setFormError(''), 5000)
+    }
+  }
+
+  // Pas de ticket : « Sans facture » ou « Bon » (vide = à joindre)
+  async function changeReceipt(entry: Entry, value: Receipt) {
+    setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, receipt: value } : e))
+    const r = await fetch(`/api/entries/${entry.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt: value }) }).catch(() => null)
+    if (!r || !r.ok) {
+      setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, receipt: entry.receipt } : e))
+      setFormError('Impossible d’enregistrer — réessayez.')
       setTimeout(() => setFormError(''), 5000)
     }
   }
@@ -617,7 +630,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
       ? parseFloat(fTransactionAmount) - cbCommission - cbTva
       : parseFloat(fAmount)
  
-    const body: Record<string, unknown> = { type, date: fDate, employee_name: fEmployee || me, category: fCategory, amount: finalAmount, currency: fCurrency, description: fDescription || null, invoice_url, reference: fReference || null, to_accountant: fToAccountant, cash_location: fPayment === 'Espèces' ? fCashLocation : null }
+    const body: Record<string, unknown> = { type, date: fDate, employee_name: fEmployee || me, category: fCategory, amount: finalAmount, currency: fCurrency, description: fDescription || null, invoice_url, reference: fReference || null, to_accountant: fToAccountant, cash_location: fPayment === 'Espèces' ? fCashLocation : null, receipt: fFile && fReceipt === 'sans_facture' ? null : fReceipt }
     if (type === 'cb') {
       body.supplier = fSupplier || null
       body.payment = fPayment
@@ -660,7 +673,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
         if (type === 'cash') setFLastEntry(created)
         setFAmount(''); setFAmountHT(''); setFTvaRate(''); setFSupplier(''); setFDescription('')
         setFFile(null); setFFilePreview(null); setFExtracted(false); setShowForm(false)
-        setFTransactionAmount(''); setFClientName(''); setFReference(''); setFToAccountant(false)
+        setFTransactionAmount(''); setFClientName(''); setFReference(''); setFToAccountant(false); setFReceipt(null)
         setFilterStatus(''); setFilterEmployee(''); setFilterCategory(''); setFilterPayment(''); setFilterSupplier('')
         setFormSuccess('✓ Entrée ajoutée avec succès !' + invoiceMsg)
         setTimeout(() => { setFormSuccess(''); setFLastEntry(null) }, type === 'cash' ? 15000 : 4000)
@@ -930,6 +943,7 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
                   </div>
                 )}
                 {fFile && !fExtracting && <div style={{ marginTop: '0.6rem' }}><MultiPageButton current={fFile} onFile={processFile} /></div>}
+                {(!fFile || fReceipt === 'bon') && <ReceiptChoice value={fReceipt} onChange={setFReceipt} color={color} />}
               </div>
               )}
               <input ref={fFileRef} type="file" accept="image/*,application/pdf" multiple onChange={handleFileSelect} style={{ display: 'none' }} />
@@ -1097,9 +1111,18 @@ function EntriesTab({ type, label, color }: { type: 'cb' | 'cash'; label: string
                   <td style={{ fontWeight: 600, color, whiteSpace: 'nowrap' }}>{fmt(Number(e.amount))}</td>
                   <td>
                     {e.invoice_url
-                      ? <><a href={e.invoice_url as string} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url as string) }} style={{ color: 'var(--blue)', fontSize: '0.8rem', cursor: 'pointer' }}>{type === 'cash' ? '🧾 Ticket' : '📄 Facture'}</a>
+                      ? <><a href={e.invoice_url as string} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url as string) }} style={{ color: 'var(--blue)', fontSize: '0.8rem', cursor: 'pointer' }}>{e.receipt === 'bon' ? '📝 Bon' : type === 'cash' ? '🧾 Ticket' : '📄 Facture'}</a>
                       <PdfDownload url={e.invoice_url as string} date={e.date} place={e.supplier || e.category} /></>
-                      : <button onClick={() => { setPendingUploadEntry(e.id); rowFileRef.current?.click() }} disabled={uploadingEntryId === e.id} style={{ background: 'none', border: '1px dashed #aaa', borderRadius: '0.3rem', color: '#888', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.4rem' }}>{uploadingEntryId === e.id ? '⬆️…' : '📎 Ajouter'}</button>
+                      : <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                          <ReceiptBadge value={e.receipt} />
+                          <button onClick={() => { setPendingUploadEntry(e.id); rowFileRef.current?.click() }} disabled={uploadingEntryId === e.id} style={{ background: 'none', border: '1px dashed #aaa', borderRadius: '0.3rem', color: '#888', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.4rem' }}>{uploadingEntryId === e.id ? '⬆️…' : '📎 Ajouter'}</button>
+                          <select value={e.receipt || ''} onChange={ev => changeReceipt(e, (ev.target.value || null) as Receipt)} title="Pas de ticket : sans facture ou bon"
+                            style={{ fontSize: '0.72rem', border: '1px solid #ddd', borderRadius: '0.3rem', padding: '0.1rem', color: '#666', background: 'white', maxWidth: '6.5rem' }}>
+                            <option value="">Pas de ticket ?</option>
+                            <option value="sans_facture">Sans facture</option>
+                            <option value="bon">Bon</option>
+                          </select>
+                        </div>
                     }
                   </td>
                   {type === 'cash' && (
@@ -1978,6 +2001,7 @@ interface CoffreEntry {
   created_at: string
   // 'entry' = espèces saisies dans Dépenses/Encaissements avec « Coffre fort »
   source?: 'coffre' | 'entry'
+  receipt?: Receipt // opérations venant de Dépenses/Encaissements : sans facture ou bon
 }
  
 function CoffreTab() {
@@ -2036,6 +2060,7 @@ function CoffreTab() {
         status: e.status,
         created_at: e.created_at,
         source: 'entry' as const,
+        receipt: e.receipt ?? null,
       }))
     setAllEntries([...coffreRows, ...entryRows])
     setLoading(false)
@@ -2390,8 +2415,8 @@ function CoffreTab() {
                     <td style={{ fontWeight: 600, color: '#B8860B' }}>{!isEur ? fmt(e.soldeDhs) : '—'}</td>
                     <td style={{ textAlign: 'center' }}>
                       {hasInvoice
-                        ? <><a href={e.invoice_url!} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url) }} style={{ color: 'var(--green)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}>AF</a><PdfDownload url={e.invoice_url!} date={e.date} place={e.category} /></>
-                        : e.source === 'entry' ? <span style={{ color: '#9CA3AF', fontWeight: 700, fontSize: '0.8rem' }}>SF</span>
+                        ? <><a href={e.invoice_url!} onClick={ev => { ev.preventDefault(); openAttachment(e.invoice_url) }} style={{ color: 'var(--green)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}>{e.receipt === 'bon' ? 'BON' : 'AF'}</a><PdfDownload url={e.invoice_url!} date={e.date} place={e.category} /></>
+                        : e.source === 'entry' ? <span style={{ color: e.receipt === 'bon' ? '#92400E' : '#9CA3AF', fontWeight: 700, fontSize: '0.8rem' }}>{e.receipt === 'bon' ? 'BON' : 'SF'}</span>
                         : <button onClick={() => { setPendingUploadEntry(e.id); rowFileRef.current?.click() }} disabled={uploadingEntryId === e.id} style={{ background: 'none', border: 'none', color: '#9CA3AF', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>{uploadingEntryId === e.id ? '⬆️…' : 'SF 📎'}</button>
                       }
                     </td>
@@ -2582,7 +2607,8 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
     setUploadingId(null); setUploadFor(null)
   }
 
-  const missingCount = rows.filter(e => !e.invoice_url && !invoiceByEntry[e.id]).length
+  // « Sans facture » ou « Bon » indiqués : pas comptés comme manquants
+  const missingCount = rows.filter(e => !e.invoice_url && !invoiceByEntry[e.id] && !e.receipt).length
   // Ventes sans facture (ex : encaissements saisis par un employé) : facture à compléter ici
   const toComplete = type === 'cash' ? rows.filter(e => !invoiceByEntry[e.id]) : []
   const [onlyToComplete, setOnlyToComplete] = useState(false)
@@ -2699,6 +2725,9 @@ function ComptableInvoices({ type }: { type: 'cb' | 'cash' }) {
                           <PdfDownload url={e.invoice_url as string} date={e.date} place={e.supplier || e.category} />
                           <button onClick={() => pickFile(e.id)} title="Remplacer le justificatif" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.75rem', color: '#999', marginLeft: '0.35rem', padding: 0 }}>↻</button>
                         </>
+                      ) : e.receipt ? (
+                        <><ReceiptBadge value={e.receipt} />
+                        <button onClick={() => pickFile(e.id)} title="Joindre quand même un justificatif (photo ou PDF)" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.75rem', color: '#999', marginLeft: '0.3rem' }}>📎</button></>
                       ) : (
                         <button onClick={() => pickFile(e.id)} title="Ajouter la facture (photo ou PDF)" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', color: 'var(--red)', borderRadius: '0.3rem', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600, padding: '0.2rem 0.5rem' }}>+ Ajouter</button>
                       )}

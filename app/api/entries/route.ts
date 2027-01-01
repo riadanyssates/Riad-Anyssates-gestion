@@ -5,6 +5,9 @@ import { notify, fmtAmount } from '@/lib/notify'
 import { mergeSplits, splitDescription, sumSplits, type Split } from '@/lib/splits'
  
 export const dynamic = 'force-dynamic'
+
+// Pas de ticket : sans facture, ou un bon
+const RECEIPTS = ['sans_facture', 'bon']
  
 export async function GET(req: NextRequest) {
   try {
@@ -66,7 +69,7 @@ export async function POST(req: NextRequest) {
   try {
     await ensureDb()
     const body = await req.json()
-    const { type, date, amount, supplier, payment, currency, invoice_url, token, employee_name, amount_ht, tva_rate, reference, cash_location, to_accountant } = body
+    const { type, date, amount, supplier, payment, currency, invoice_url, token, employee_name, amount_ht, tva_rate, reference, cash_location, to_accountant, receipt } = body
  
     let empName: string
  
@@ -101,8 +104,8 @@ export async function POST(req: NextRequest) {
     // Encaissement saisi par un employé : il part dans Comptable › Factures de vente,
     // où Valérie ou Nicolas complètent la facture client
     const result = await sql`
-      INSERT INTO entries (employee_name, type, date, amount, category, supplier, payment, description, currency, invoice_url, amount_ht, tva_rate, reference, cash_location, to_accountant, splits, status, validated_at)
-      VALUES (${empName}, ${type}, ${date}, ${amount}, ${category}, ${supplier || null}, ${payment || null}, ${description || null}, ${currency || 'MAD'}, ${invoice_url || null}, ${amount_ht || null}, ${tva_rate || null}, ${reference || null}, ${payment === 'Espèces' ? (cash_location === 'coffre' ? 'coffre' : 'fonds') : null}, ${to_accountant || (token && type === 'cash') ? 1 : 0}, ${splits.length ? JSON.stringify(splits) : null}, ${token ? 'pending' : 'validated'}, ${token ? null : new Date().toISOString().replace('T', ' ').slice(0, 19)})
+      INSERT INTO entries (employee_name, type, date, amount, category, supplier, payment, description, currency, invoice_url, amount_ht, tva_rate, reference, cash_location, to_accountant, splits, status, validated_at, receipt)
+      VALUES (${empName}, ${type}, ${date}, ${amount}, ${category}, ${supplier || null}, ${payment || null}, ${description || null}, ${currency || 'MAD'}, ${invoice_url || null}, ${amount_ht || null}, ${tva_rate || null}, ${reference || null}, ${payment === 'Espèces' ? (cash_location === 'coffre' ? 'coffre' : 'fonds') : null}, ${to_accountant || (token && type === 'cash') ? 1 : 0}, ${splits.length ? JSON.stringify(splits) : null}, ${token ? 'pending' : 'validated'}, ${token ? null : new Date().toISOString().replace('T', ' ').slice(0, 19)}, ${RECEIPTS.includes(receipt) ? receipt : null})
       RETURNING *
     `
  
